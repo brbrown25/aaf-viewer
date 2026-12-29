@@ -1,7 +1,7 @@
 # Install
 
-!!! note "Not released yet"
-    There are no downloads yet. Until there are, [run it from the source code](#run-it-from-the-source-code).
+!!! note "This is an alpha"
+    The current version is a pre-release for trying out. Please [report anything that goes wrong](https://github.com/brbrown25/aaf-viewer/issues).
 
 Download the file for your computer from the [releases page](https://github.com/brbrown25/aaf-viewer/releases). You do not need to install Java.
 
@@ -12,6 +12,8 @@ Download the file for your computer from the [releases page](https://github.com/
 | Windows | `windows-x64.msi` | `windows-x64.zip` |
 | Linux | `linux-x64.deb` or `.rpm` | `linux-x64.tar.gz` |
 | Linux on ARM | `linux-arm64.deb` or `.rpm` | `linux-arm64.tar.gz` |
+
+The `.deb` needs Ubuntu 24.04 or Debian 13, or later. On older versions, use the portable file.
 
 ## Computer labs
 

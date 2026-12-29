@@ -33,9 +33,10 @@ clean:
 VENV := .venv
 DOCS_STAMP := $(VENV)/.docs-requirements
 
-$(DOCS_STAMP): docs/requirements.txt
+# The published site uses the exact versions in docs/requirements.txt, which need Python 3.12.
+$(DOCS_STAMP): docs/requirements.in
 	python3 -m venv $(VENV)
-	$(VENV)/bin/pip install --quiet -r docs/requirements.txt
+	$(VENV)/bin/pip install --quiet -r docs/requirements.in
 	@touch $@
 
 docs: $(DOCS_STAMP)

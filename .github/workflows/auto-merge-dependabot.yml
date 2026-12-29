@@ -3,16 +3,15 @@ name: Auto-merge Dependabot
 # Gradle patch and minor updates merge by themselves once the required checks pass. Major updates
 # and every GitHub Actions update wait for a person.
 #
-# pull_request_target runs this file as it is on main, whatever the pull request contains. Nothing
-# here checks out or runs code from the pull request.
+# Dependabot's branches are in this repository, so its pull requests get the permissions below. Pull
+# requests from forks get a read-only token whatever this file says. Nothing here checks out or runs
+# code from the pull request.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     branches: [main]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   auto-merge:
@@ -21,6 +20,9 @@ jobs:
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       startsWith(github.event.pull_request.head.ref, 'dependabot/gradle/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}

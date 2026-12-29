@@ -14,7 +14,7 @@ AAF (Advanced Authoring Format) carries a project from one application to anothe
 - **Metadata:** browse and search every object and property in the file.
 - **Explanations:** click anything to read what it is for.
 
-**Status: early development.** There is no release yet. Diagrams of the connections between mobs and of the class model come next, then teaching material.
+**Status: alpha.** You can [download it](https://github.com/brbrown25/aaf-viewer/releases) and try it. Diagrams of the connections between mobs and of the class model come next, then teaching material.
 
 ## Try it
 

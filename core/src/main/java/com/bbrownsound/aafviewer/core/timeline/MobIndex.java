@@ -39,6 +39,28 @@ public final class MobIndex {
     return Values.mobId(sourceClip, "SourceID").flatMap(this::find);
   }
 
+  /** The track a source clip refers to, or empty when the mob or the track is not in this file. */
+  public Optional<AafObject> sourceSlotOf(AafObject sourceClip) {
+    return sourceOf(sourceClip)
+        .map(mob -> slot(mob, Values.integer(sourceClip, "SourceMobSlotID")));
+  }
+
+  /** What to call an object: its own name, or that of the clip or effect it uses. */
+  public String name(AafObject object) {
+    if (object.isA("Mob")) {
+      return MobInfo.name(object);
+    }
+    if (object.isA("OperationGroup")) {
+      return MobInfo.effectName(object);
+    }
+    return object
+        .text("Name")
+        .or(() -> object.text("SlotName"))
+        .or(() -> sourceOf(object).map(MobInfo::name))
+        .filter(n -> !n.isBlank())
+        .orElse(object.className());
+  }
+
   /**
    * The sequence the file is about: the one marked as top level or, failing that, the longest one
    * that no other sequence uses. A file without sequences gives its first mob that has tracks.

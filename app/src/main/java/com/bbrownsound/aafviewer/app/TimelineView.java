@@ -20,7 +20,6 @@ import javafx.geometry.Orientation;
 import javafx.scene.AccessibleRole;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.Separator;
@@ -101,21 +100,14 @@ final class TimelineView extends BorderPane {
 
   private ToolBar toolBar() {
     return new ToolBar(
-        button("−", "Zoom out", () -> zoom(1 / 1.5)),
-        button("+", "Zoom in", () -> zoom(1.5)),
-        button("Fit", "Show the whole timeline", this::fit),
-        button("Zoom to block", "Fill the view with the selected block", this::zoomToSelected),
+        Buttons.make("−", "Zoom out", () -> zoom(1 / 1.5)),
+        Buttons.make("+", "Zoom in", () -> zoom(1.5)),
+        Buttons.make("Fit", "Show the whole timeline", this::fit),
+        Buttons.make(
+            "Zoom to block", "Fill the view with the selected block", this::zoomToSelected),
         new Separator(),
-        button("Expand", "Show what the selected block is made of", () -> expand(selected)),
-        button("Collapse all", "Hide all details", this::collapseAll));
-  }
-
-  private static Button button(String text, String hint, Runnable action) {
-    Button button = new Button(text);
-    button.setTooltip(new Tooltip(hint));
-    button.setAccessibleText(hint);
-    button.setOnAction(e -> action.run());
-    return button;
+        Buttons.make("Expand", "Show what the selected block is made of", () -> expand(selected)),
+        Buttons.make("Collapse all", "Hide all details", this::collapseAll));
   }
 
   private GridPane content() {

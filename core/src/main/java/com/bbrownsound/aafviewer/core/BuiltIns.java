@@ -23,6 +23,8 @@ final class BuiltIns {
   static final int LOCAL_IDENTIFICATION = 0x000d;
   static final int INTEGER_SIZE = 0x000f;
   static final int INTEGER_SIGNED = 0x0010;
+  static final int STRONG_REFERENCE_CLASS = 0x0011;
+  static final int WEAK_REFERENCE_CLASS = 0x0012;
   static final int ENUM_TYPE = 0x0014;
   static final int ENUM_NAMES = 0x0015;
   static final int ENUM_VALUES = 0x0016;
@@ -58,6 +60,15 @@ final class BuiltIns {
   private static final Auid STRING_LIST = type(0x7f000002);
   private static final Auid INT64_LIST = type(0x7f000003);
   private static final Auid REFERENCE = type(0x7f000004);
+  private static final Auid CLASS_POINTER = type(0x7f000005);
+  private static final Auid TYPE_POINTER = type(0x7f000006);
+  private static final Auid TYPE_POINTERS = type(0x7f000007);
+  private static final Auid CLASS_SET = type(0x7f000008);
+  private static final Auid TYPE_SET = type(0x7f000009);
+  private static final Auid PROPERTY_SET = type(0x7f00000a);
+  private static final Auid CLASS_OWNER = type(0x7f00000b);
+  private static final Auid TYPE_OWNER = type(0x7f00000c);
+  private static final Auid PROPERTY_OWNER = type(0x7f00000d);
 
   static final List<TypeDef> TYPES =
       List.of(
@@ -73,7 +84,16 @@ final class BuiltIns {
           new TypeDef.ListType(AUID_LIST, "AUIDArray", AUID),
           new TypeDef.ListType(STRING_LIST, "StringArray", STRING),
           new TypeDef.ListType(INT64_LIST, "Int64Array", INT64),
-          new TypeDef.StructuralType(REFERENCE, "Reference"));
+          new TypeDef.StructuralType(REFERENCE, "Reference"),
+          new TypeDef.ReferenceType(CLASS_POINTER, "ClassPointer", metaClass(0x0201), false),
+          new TypeDef.ReferenceType(TYPE_POINTER, "TypePointer", metaClass(0x0203), false),
+          new TypeDef.ListType(TYPE_POINTERS, "TypePointerArray", TYPE_POINTER),
+          new TypeDef.ReferenceType(CLASS_OWNER, "ClassOwner", metaClass(0x0201), true),
+          new TypeDef.ReferenceType(TYPE_OWNER, "TypeOwner", metaClass(0x0203), true),
+          new TypeDef.ReferenceType(PROPERTY_OWNER, "PropertyOwner", metaClass(0x0202), true),
+          new TypeDef.SetType(CLASS_SET, "ClassSet", CLASS_OWNER),
+          new TypeDef.SetType(TYPE_SET, "TypeSet", TYPE_OWNER),
+          new TypeDef.SetType(PROPERTY_SET, "PropertySet", PROPERTY_OWNER));
 
   /** The classes that the dictionary itself is made of. */
   static final List<ClassDef> CLASSES = classes();
@@ -110,8 +130,8 @@ final class BuiltIns {
         metaClass(0x0225),
         "MetaDictionary",
         null,
-        of(CLASS_DEFINITIONS, "ClassDefinitions", REFERENCE),
-        of(TYPE_DEFINITIONS, "TypeDefinitions", REFERENCE));
+        of(CLASS_DEFINITIONS, "ClassDefinitions", CLASS_SET),
+        of(TYPE_DEFINITIONS, "TypeDefinitions", TYPE_SET));
     m.add(
         metaClass(0x0224),
         "MetaDefinition",
@@ -123,8 +143,8 @@ final class BuiltIns {
         metaClass(0x0201),
         "ClassDefinition",
         "MetaDefinition",
-        of(PARENT_CLASS, "ParentClass", REFERENCE),
-        of(PROPERTIES, "Properties", REFERENCE),
+        of(PARENT_CLASS, "ParentClass", CLASS_POINTER),
+        of(PROPERTIES, "Properties", PROPERTY_SET),
         of(0x000a, "IsConcrete", BOOLEAN));
     m.add(
         metaClass(0x0202),
@@ -145,53 +165,53 @@ final class BuiltIns {
         metaClass(0x0205),
         "TypeDefinitionStrongObjectReference",
         "TypeDefinition",
-        of(0x0011, "ReferencedType", REFERENCE));
+        of(STRONG_REFERENCE_CLASS, "ReferencedType", CLASS_POINTER));
     m.add(
         metaClass(0x0206),
         "TypeDefinitionWeakObjectReference",
         "TypeDefinition",
-        of(0x0012, "ReferencedType", REFERENCE),
+        of(WEAK_REFERENCE_CLASS, "ReferencedType", CLASS_POINTER),
         of(0x0013, "TargetSet", AUID_LIST));
     m.add(
         metaClass(0x0207),
         "TypeDefinitionEnumeration",
         "TypeDefinition",
-        of(ENUM_TYPE, "ElementType", REFERENCE),
+        of(ENUM_TYPE, "ElementType", TYPE_POINTER),
         of(ENUM_NAMES, "ElementNames", STRING_LIST),
         of(ENUM_VALUES, "ElementValues", INT64_LIST));
     m.add(
         metaClass(0x0208),
         "TypeDefinitionFixedArray",
         "TypeDefinition",
-        of(FIXED_ARRAY_TYPE, "ElementType", REFERENCE),
+        of(FIXED_ARRAY_TYPE, "ElementType", TYPE_POINTER),
         of(FIXED_ARRAY_COUNT, "ElementCount", UINT32));
     m.add(
         metaClass(0x0209),
         "TypeDefinitionVariableArray",
         "TypeDefinition",
-        of(VARIABLE_ARRAY_TYPE, "ElementType", REFERENCE));
+        of(VARIABLE_ARRAY_TYPE, "ElementType", TYPE_POINTER));
     m.add(
         metaClass(0x020a),
         "TypeDefinitionSet",
         "TypeDefinition",
-        of(SET_TYPE, "ElementType", REFERENCE));
+        of(SET_TYPE, "ElementType", TYPE_POINTER));
     m.add(
         metaClass(0x020b),
         "TypeDefinitionString",
         "TypeDefinition",
-        of(STRING_TYPE, "ElementType", REFERENCE));
+        of(STRING_TYPE, "ElementType", TYPE_POINTER));
     m.add(metaClass(0x020c), "TypeDefinitionStream", "TypeDefinition");
     m.add(
         metaClass(0x020d),
         "TypeDefinitionRecord",
         "TypeDefinition",
-        of(RECORD_TYPES, "MemberTypes", REFERENCE),
+        of(RECORD_TYPES, "MemberTypes", TYPE_POINTERS),
         of(RECORD_NAMES, "MemberNames", STRING_LIST));
     m.add(
         metaClass(0x020e),
         "TypeDefinitionRename",
         "TypeDefinition",
-        of(RENAMED_TYPE, "RenamedType", REFERENCE));
+        of(RENAMED_TYPE, "RenamedType", TYPE_POINTER));
     m.add(
         metaClass(0x0220),
         "TypeDefinitionExtendibleEnumeration",

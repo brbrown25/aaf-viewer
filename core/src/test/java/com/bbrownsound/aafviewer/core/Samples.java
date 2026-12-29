@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /** Finds the sample files that the repository keeps in {@code samples}. */
-final class Samples {
+public final class Samples {
 
   static final Path ROOT = Path.of(System.getProperty("aaf.samples"));
 
@@ -19,12 +19,15 @@ final class Samples {
   static final Path INCOMPLETE = ROOT.resolve("aaf-sdk/generated/Incomplete.aaf");
 
   /** A sequence with layers, markers and sound, exported from Media Composer. */
-  static final Path MULTITRACK = ROOT.resolve("opentimelineio/multitrack.aaf");
+  public static final Path MULTITRACK = ROOT.resolve("opentimelineio/multitrack.aaf");
+
+  /** A sequence with many effects between its clips, exported from Media Composer. */
+  public static final Path TRANSITIONS = ROOT.resolve("opentimelineio/transitions.aaf");
 
   private Samples() {}
 
   /** Every sample that should open without a problem. */
-  static List<Path> healthy() {
+  public static List<Path> healthy() {
     try (Stream<Path> files = Files.walk(ROOT)) {
       return files
           .filter(p -> p.toString().endsWith(".aaf") && !p.equals(INCOMPLETE))

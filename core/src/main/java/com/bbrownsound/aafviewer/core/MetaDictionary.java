@@ -56,6 +56,34 @@ public final class MetaDictionary {
     return types.get(id);
   }
 
+  /**
+   * What a property refers to, or null when it holds a plain value.
+   *
+   * @param target the class of the objects
+   * @param strong whether the objects belong to the one that has the property
+   * @param many whether there can be more than one
+   */
+  public record Reference(ClassDef target, boolean strong, boolean many) {}
+
+  /** The class of object a property refers to, or null when it does not refer to objects. */
+  public Reference reference(PropertyDef property) {
+    TypeDef type = types.get(property.type());
+    Auid element =
+        switch (type) {
+          case TypeDef.ListType t -> t.element();
+          case TypeDef.SetType t -> t.element();
+          case TypeDef.FixedArrayType t -> t.element();
+          case null, default -> null;
+        };
+    boolean many = element != null;
+    if (many) {
+      type = types.get(element);
+    }
+    return type instanceof TypeDef.ReferenceType r && classes.get(r.target()) != null
+        ? new Reference(classes.get(r.target()), r.strong(), many)
+        : null;
+  }
+
   /** The property that a number stands for in objects of a class, or null. */
   PropertyDef propertyDef(Auid classId, int pid) {
     for (ClassDef c = classes.get(classId); c != null; c = c.parent()) {
@@ -110,6 +138,12 @@ public final class MetaDictionary {
               name,
               (int) number(object, BuiltIns.INTEGER_SIZE),
               number(object, BuiltIns.INTEGER_SIGNED) != 0);
+      case 0x0205 ->
+          new TypeDef.ReferenceType(
+              id, name, pointer(object, BuiltIns.STRONG_REFERENCE_CLASS), true);
+      case 0x0206 ->
+          new TypeDef.ReferenceType(
+              id, name, pointer(object, BuiltIns.WEAK_REFERENCE_CLASS), false);
       case 0x0207 ->
           new TypeDef.EnumType(
               id,

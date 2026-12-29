@@ -20,7 +20,11 @@ final class Explanations {
 
   /** The text for the object's class, or for the nearest class it extends that has one. */
   static String of(AafObject object) {
-    for (ClassDef c = object.classDef().orElse(null); c != null; c = c.parent()) {
+    return of(object.classDef().orElse(null));
+  }
+
+  static String of(ClassDef type) {
+    for (ClassDef c = type; c != null; c = c.parent()) {
       String text = TEXTS.getProperty(c.name());
       if (text != null) {
         return text;

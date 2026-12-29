@@ -14,3 +14,18 @@ www.amwa.tv/licenses.
 The files in samples/opentimelineio, one of which is the app's sample project, are from the
 OpenTimelineIO AAF adapter (https://github.com/OpenTimelineIO/otio-aaf-adapter), copyright
 Contributors to the OpenTimelineIO project, under the Apache License, Version 2.0.
+
+The installed app includes these libraries, unchanged:
+
+- Eclipse Layout Kernel, under the Eclipse Public License 2.0.
+  Source: https://github.com/eclipse-elk/elk
+- Eclipse Modeling Framework 2.12, under the Eclipse Public License 1.0.
+  Source: https://github.com/eclipse-emf/org.eclipse.emf
+- Eclipse Xtext (xbase.lib), under the Eclipse Public License 2.0.
+  Source: https://github.com/eclipse-xtext/xtext
+- Google Guava and Apache POI, with the Apache Commons and Log4j libraries that POI uses, under the
+  Apache License, Version 2.0.
+- OpenJFX and OpenJDK, under the GNU General Public License, version 2, with the Classpath Exception.
+  Source: https://github.com/openjdk
+
+Each library's own notice is inside its file.

@@ -15,6 +15,15 @@ val javafxPlatform = when {
 
 dependencies {
     implementation(project(":core"))
+    // Arranges the diagrams.
+    implementation("org.eclipse.elk:org.eclipse.elk.alg.layered:0.12.2")
+    // ELK does not start without this, and does not ask for it.
+    runtimeOnly("org.eclipse.xtext:org.eclipse.xtext.xbase.lib:2.45.0")
+    constraints {
+        implementation("com.google.guava:guava:33.8.0-jre") {
+            because("ELK accepts any version, so the build would change by itself")
+        }
+    }
     listOf("base", "graphics", "controls").forEach {
         implementation("org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform")
     }

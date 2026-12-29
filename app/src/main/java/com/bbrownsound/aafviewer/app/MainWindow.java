@@ -47,10 +47,16 @@ final class MainWindow {
   private final HostServices services;
   private final BorderPane root = new BorderPane();
   private final Label problems = new Label();
-  private final MobList mobList = new MobList(this::openMob);
+  private final MobList mobList = new MobList(this::chooseMob);
   private final TimelineView timelineView = new TimelineView(this::select);
+  private final ConnectionsView connectionsView = new ConnectionsView(this::select);
   private final MetadataView metadataView = new MetadataView(this::select);
-  private final Inspector inspector = new Inspector(this::openMob);
+  private final ClassModelView classModelView = new ClassModelView(this::select);
+  private final Inspector inspector = new Inspector(this::follow);
+  private final Tab timelineTab = new Tab("Timeline", timelineView);
+  private final Tab connectionsTab = new Tab("Connections", connectionsView);
+  private final Tab metadataTab = new Tab("Metadata", metadataView);
+  private final Tab classModelTab = new Tab("Class model", classModelView);
   private final TabPane tabs = new TabPane();
   private final StackPane center = new StackPane();
   private final SplitPane panes = new SplitPane();
@@ -64,13 +70,9 @@ final class MainWindow {
     this.stage = stage;
     this.services = services;
 
-    Tab timelineTab = new Tab("Timeline", timelineView);
-    Tab metadataTab = new Tab("Metadata", metadataView);
     tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-    tabs.getTabs().addAll(timelineTab, metadataTab);
-    tabs.getSelectionModel()
-        .selectedItemProperty()
-        .addListener((o, was, is) -> metadataView.reveal(selected));
+    tabs.getTabs().addAll(timelineTab, connectionsTab, metadataTab, classModelTab);
+    tabs.getSelectionModel().selectedItemProperty().addListener((o, was, is) -> tabShown());
 
     panes.getItems().addAll(mobList, tabs, inspector);
     panes.setDividerPositions(0.18, 0.76);
@@ -123,12 +125,14 @@ final class MainWindow {
         new Menu(
             "View",
             null,
-            item("Timeline", "Shortcut+1", () -> tabs.getSelectionModel().select(0)),
-            item("Metadata", "Shortcut+2", () -> tabs.getSelectionModel().select(1)),
+            item("Timeline", "Shortcut+1", () -> showTab(timelineTab)),
+            item("Connections", "Shortcut+2", () -> showTab(connectionsTab)),
+            item("Metadata", "Shortcut+3", () -> showTab(metadataTab)),
+            item("Class Model", "Shortcut+4", () -> showTab(classModelTab)),
             new SeparatorMenuItem(),
-            item("Zoom In", "Shortcut+Equals", () -> timelineView.zoom(1.5)),
-            item("Zoom Out", "Shortcut+Minus", () -> timelineView.zoom(1 / 1.5)),
-            item("Fit Timeline", "Shortcut+0", timelineView::fit));
+            item("Zoom In", "Shortcut+Equals", () -> zoom(1.5)),
+            item("Zoom Out", "Shortcut+Minus", () -> zoom(1 / 1.5)),
+            item("Fit", "Shortcut+0", this::fit));
     Menu help =
         new Menu(
             "Help",
@@ -174,7 +178,10 @@ final class MainWindow {
     if (dark) {
       root.getStyleClass().add("dark");
     }
-    timelineView.setPalette(dark ? Palette.DARK : Palette.LIGHT);
+    Palette palette = dark ? Palette.DARK : Palette.LIGHT;
+    timelineView.setPalette(palette);
+    connectionsView.graph().setPalette(palette);
+    classModelView.graph().setPalette(palette);
   }
 
   // Opening files
@@ -257,8 +264,8 @@ final class MainWindow {
     center.getChildren().setAll(panes);
     mobList.show(opened.mobs().mobs());
     metadataView.show(opened.file().root());
-    tabs.getSelectionModel().select(0);
-    opened.main().ifPresentOrElse(this::openMob, () -> tabs.getSelectionModel().select(1));
+    classModelView.show(opened.file());
+    opened.main().ifPresentOrElse(this::openMob, () -> showTab(metadataTab));
   }
 
   private void showProblems(List<String> found) {
@@ -283,7 +290,9 @@ final class MainWindow {
     selected = null;
     shown = null;
     timelineView.show(null);
+    connectionsView.show(null, null);
     metadataView.show(null);
+    classModelView.show(null);
     inspector.show(null, null, null);
     mobList.setRoot(null);
     problems.setVisible(false);
@@ -304,13 +313,77 @@ final class MainWindow {
 
   // Selecting
 
+  private void showTab(Tab tab) {
+    tabs.getSelectionModel().select(tab);
+  }
+
+  private boolean isShown(Tab tab) {
+    return tabs.getSelectionModel().getSelectedItem() == tab;
+  }
+
+  /** Diagrams are made only when someone looks at them, because that can take a moment. */
+  private void tabShown() {
+    metadataView.reveal(selected);
+    if (document != null && isShown(connectionsTab)) {
+      connectionsView.show(document.connections(), shown);
+      connectionsView.highlight(selected);
+    } else if (document != null && isShown(classModelTab)) {
+      classModelView.refreshIfStale();
+      classModelView.highlight(selected);
+    }
+  }
+
+  private void zoom(double factor) {
+    if (isShown(connectionsTab)) {
+      connectionsView.graph().zoom(factor);
+    } else if (isShown(classModelTab)) {
+      classModelView.graph().zoom(factor);
+    } else {
+      timelineView.zoom(factor);
+    }
+  }
+
+  void fit() {
+    if (isShown(connectionsTab)) {
+      connectionsView.graph().fit();
+    } else if (isShown(classModelTab)) {
+      classModelView.graph().fit();
+    } else {
+      timelineView.fit();
+    }
+  }
+
+  /** Shows a mob that was chosen in the list, in the diagram if that is what is open. */
+  private void chooseMob(AafObject mob) {
+    if (isShown(connectionsTab)) {
+      setMob(mob);
+      connectionsView.show(document.connections(), mob);
+      select(mob);
+    } else {
+      openMob(mob);
+    }
+  }
+
+  /** Goes from a clip to its source: in the diagram if that is open, or else on a timeline. */
+  private void follow(AafObject mob) {
+    if (isShown(connectionsTab) && mob != selected) {
+      select(mob);
+    } else {
+      openMob(mob);
+    }
+  }
+
   private void openMob(AafObject mob) {
+    setMob(mob);
+    showTab(timelineTab);
+    select(mob);
+  }
+
+  private void setMob(AafObject mob) {
     shown = mob;
     selected = null;
     timelineView.show(document.timeline(mob));
-    tabs.getSelectionModel().select(0);
     mobList.reveal(mob);
-    select(mob);
   }
 
   private void select(AafObject object) {
@@ -320,6 +393,8 @@ final class MainWindow {
     selected = object;
     inspector.show(object, document, shown);
     timelineView.highlight(object);
+    connectionsView.highlight(object);
+    classModelView.highlight(object);
     metadataView.reveal(object);
   }
 

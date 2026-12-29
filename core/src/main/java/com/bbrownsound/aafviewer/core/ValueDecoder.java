@@ -11,13 +11,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Turns stored bytes into values, using the types in the file's dictionary. */
+/**
+ * Turns the stored bytes of one property into a value, using the types in the file's dictionary.
+ */
 final class ValueDecoder {
 
   /** A damaged file can define a type in terms of itself. No real type nests this deeply. */
   private static final int MAX_DEPTH = 32;
 
+  /** Each byte can be part of a few nested values, and a value can be empty. */
+  private static final int STEPS_PER_BYTE = 32;
+
+  private static final int EXTRA_STEPS = 1000;
+
   private final AafFile file;
+  private long stepsLeft;
 
   ValueDecoder(AafFile file) {
     this.file = file;
@@ -46,6 +54,7 @@ final class ValueDecoder {
     }
     try {
       ByteBuffer in = property.data();
+      stepsLeft = EXTRA_STEPS + (long) STEPS_PER_BYTE * in.remaining();
       AafValue value = decode(definition.type(), in, 0);
       if (in.hasRemaining()) {
         return new AafValue.RawValue(property.bytes(), "longer than its type");
@@ -64,6 +73,10 @@ final class ValueDecoder {
   private AafValue decode(Auid typeId, ByteBuffer in, int depth) throws IOException {
     if (depth > MAX_DEPTH) {
       throw new IOException("its type is defined in terms of itself");
+    }
+    // Types that hold many empty values, inside each other, would otherwise never finish.
+    if (--stepsLeft < 0) {
+      throw new IOException("its type holds more values than its data");
     }
     if (BuiltIns.AUID.equals(typeId)) {
       Auid id = Auid.read(in);

@@ -33,9 +33,12 @@ final class TreeReader {
   /** Far deeper than real projects nest, and shallow enough not to overflow the stack. */
   private static final int MAX_DEPTH = 400;
 
+  /** Enough to show what is wrong. A hostile file could otherwise fill the memory with these. */
+  static final int MAX_PROBLEMS = 1000;
+
   private final AafFile file;
   private final List<String> problems = new ArrayList<>();
-  private final Set<DirectoryNode> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+  private final Set<Entry> seen = Collections.newSetFromMap(new IdentityHashMap<>());
 
   TreeReader(AafFile file) {
     this.file = file;
@@ -67,7 +70,7 @@ final class TreeReader {
         paths.add(path);
       }
     } catch (IOException | BufferUnderflowException e) {
-      problems.add("The table of references is unreadable, so some links are missing: " + e);
+      report("The table of references is unreadable, so some links are missing: " + e);
     }
     return paths;
   }
@@ -145,15 +148,15 @@ final class TreeReader {
     List<AafObject> objects = new ArrayList<>();
     for (Child child : children) {
       if (!dir.hasEntry(child.directory())) {
-        problems.add("%s: %s is missing".formatted(describe(dir), child.directory()));
+        report("%s: %s is missing".formatted(describe(dir), child.directory()));
       } else if (depth >= MAX_DEPTH) {
-        problems.add("%s: nested too deeply, so the rest is skipped".formatted(describe(dir)));
+        report("%s: nested too deeply, so the rest is skipped".formatted(describe(dir)));
       } else {
         try {
           if (dir.getEntry(child.directory()) instanceof DirectoryNode node && seen.add(node)) {
             objects.add(readObject(node, owner, child.key(), depth + 1));
           } else {
-            problems.add(
+            report(
                 "%s: %s is not an object of its own".formatted(describe(dir), child.directory()));
           }
         } catch (FileNotFoundException e) {
@@ -166,7 +169,7 @@ final class TreeReader {
 
   private List<Child> vectorIndex(DirectoryNode dir, String name, ByteOrder order)
       throws IOException {
-    ByteBuffer in = ByteBuffer.wrap(readStream(dir, name + " index")).order(order);
+    ByteBuffer in = ByteBuffer.wrap(readIndex(dir, name)).order(order);
     int count = in.getInt();
     in.getInt(); // First free key.
     in.getInt(); // Last free key.
@@ -178,7 +181,7 @@ final class TreeReader {
   }
 
   private List<Child> setIndex(DirectoryNode dir, String name, ByteOrder order) throws IOException {
-    ByteBuffer in = ByteBuffer.wrap(readStream(dir, name + " index")).order(order);
+    ByteBuffer in = ByteBuffer.wrap(readIndex(dir, name)).order(order);
     int count = in.getInt();
     in.getInt(); // First free key.
     in.getInt(); // Last free key.
@@ -195,7 +198,7 @@ final class TreeReader {
 
   private AafProperty.Content.Pointers weakIndex(DirectoryNode dir, String name, ByteOrder order)
       throws IOException {
-    ByteBuffer in = ByteBuffer.wrap(readStream(dir, name + " index")).order(order);
+    ByteBuffer in = ByteBuffer.wrap(readIndex(dir, name)).order(order);
     int count = in.getInt();
     int tag = Short.toUnsignedInt(in.getShort());
     in.getShort(); // The property that holds the key.
@@ -231,6 +234,18 @@ final class TreeReader {
     return new DocumentInputStream(entry);
   }
 
+  /**
+   * Reads the list of what a collection holds. Each list belongs to one property. Reading it for
+   * more would let a small file ask for unlimited memory.
+   */
+  private byte[] readIndex(DirectoryNode dir, String name) throws IOException {
+    String index = name + " index";
+    if (dir.hasEntry(index) && !seen.add(dir.getEntry(index))) {
+      throw new IOException(index + " is used more than once");
+    }
+    return readStream(dir, index);
+  }
+
   private static byte[] readStream(DirectoryNode dir, String name) throws IOException {
     try (InputStream in = stream(dir, name).open()) {
       return in.readAllBytes();
@@ -257,7 +272,7 @@ final class TreeReader {
   }
 
   static String untilTerminator(String text) {
-    int end = text.indexOf(' ');
+    int end = text.indexOf('\0');
     return end < 0 ? text : text.substring(0, end);
   }
 
@@ -270,7 +285,13 @@ final class TreeReader {
   }
 
   private void problem(DirectoryNode dir, String what, Exception cause) {
-    problems.add("%s: %s (%s)".formatted(describe(dir), what, cause));
+    report("%s: %s (%s)".formatted(describe(dir), what, cause));
+  }
+
+  private void report(String problem) {
+    if (problems.size() < MAX_PROBLEMS) {
+      problems.add(problem);
+    }
   }
 
   private static String describe(Entry entry) {

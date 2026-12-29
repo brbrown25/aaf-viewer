@@ -18,7 +18,6 @@ public final class AafFile implements AutoCloseable {
   private final POIFSFileSystem container;
   private final AafObject root;
   private final MetaDictionary dictionary;
-  private final ValueDecoder decoder;
   private final List<List<Integer>> referencePaths;
   private final List<String> problems;
   private final Map<Integer, Map<String, AafObject>> referenceTargets = new HashMap<>();
@@ -37,7 +36,6 @@ public final class AafFile implements AutoCloseable {
           path.getFileName() + " has no AAF header. It may be another format, or incomplete.");
     }
     dictionary = MetaDictionary.read(definitions);
-    decoder = new ValueDecoder(this);
   }
 
   /**
@@ -61,8 +59,10 @@ public final class AafFile implements AutoCloseable {
       return file;
     } catch (AafFormatException e) {
       throw e;
-    } catch (IOException | RuntimeException e) {
-      // POI reports some kinds of damage with unchecked exceptions.
+    } catch (IOException | RuntimeException | StackOverflowError e) {
+      // POI reports some kinds of damage with unchecked exceptions, and follows folders inside
+      // folders
+      // to any depth.
       throw new AafFormatException(
           path.getFileName() + " is not an AAF file, or it is damaged or incomplete.", e);
     } finally {
@@ -102,10 +102,6 @@ public final class AafFile implements AutoCloseable {
     return problems;
   }
 
-  ValueDecoder decoder() {
-    return decoder;
-  }
-
   /** Finds the object a weak reference points at, or null when the file does not contain it. */
   AafObject resolve(int tag, String key) {
     return referenceTargets.computeIfAbsent(tag, this::indexTargets).get(key);
@@ -115,6 +111,8 @@ public final class AafFile implements AutoCloseable {
   String definitionName(String key) {
     if (definitionNames == null) {
       Map<String, String> names = new HashMap<>();
+      // Set before it is filled, because decoding a damaged name can lead back here.
+      definitionNames = names;
       for (AafObject dict : header().children("Dictionary")) {
         for (AafProperty set : dict.properties()) {
           for (AafObject definition : set.children()) {
@@ -122,7 +120,6 @@ public final class AafFile implements AutoCloseable {
           }
         }
       }
-      definitionNames = names;
     }
     return definitionNames.get(key);
   }

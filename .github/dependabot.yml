@@ -22,6 +22,22 @@ updates:
         update-types: ["minor", "patch"]
         patterns: ["org.junit*"]
 
+  # The tools that build the documentation site, pinned with hashes in docs/requirements.txt.
+  - package-ecosystem: "pip"
+    directory: "/docs"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "deps(docs)"
+    groups:
+      docs:
+        patterns: ["*"]
+
   # Every action is pinned to a commit. Dependabot does not look in .github/actions on its own.
   - package-ecosystem: "github-actions"
     directories:

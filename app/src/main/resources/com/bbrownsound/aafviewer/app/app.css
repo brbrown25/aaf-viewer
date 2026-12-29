@@ -1,0 +1,17 @@
+.root { -fx-font-size: 13px; }
+.dark {
+  -fx-base: #2a2e37;
+  -fx-background: #1f232b;
+  -fx-control-inner-background: #1b1e25;
+  -fx-control-inner-background-alt: #20242c;
+  -fx-text-background-color: #e8ebf1;
+  -fx-selection-bar-non-focused: #46505f;
+}
+.inspector { -fx-padding: 12; -fx-spacing: 8; }
+.inspector .title { -fx-font-size: 16px; -fx-font-weight: bold; }
+.faint { -fx-opacity: 0.75; }
+.status { -fx-padding: 6 10; }
+.problems { -fx-padding: 8 12; -fx-background-color: #8a4b08; -fx-text-fill: white; }
+.welcome { -fx-padding: 40; }
+.welcome-title { -fx-font-size: 24px; -fx-font-weight: bold; }
+.tree-table-row-cell { -fx-indent: 0.8em; }

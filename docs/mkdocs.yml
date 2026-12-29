@@ -33,9 +33,12 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.highlight
+  - pymdownx.keys
   - pymdownx.superfences
 
 nav:
   - Home: index.md
+  - Install: install.md
+  - A tour of the app: tour.md
   - What is inside an AAF file: inside-an-aaf.md
-  - Read a file: read-a-file.md
+  - Print a file as text: read-a-file.md

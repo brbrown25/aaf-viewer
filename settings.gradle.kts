@@ -5,4 +5,4 @@ plugins {
 
 rootProject.name = "aaf-viewer"
 
-include("core")
+include("core", "app")

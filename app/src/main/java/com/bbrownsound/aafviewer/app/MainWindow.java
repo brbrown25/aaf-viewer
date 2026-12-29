@@ -1,0 +1,365 @@
+package com.bbrownsound.aafviewer.app;
+
+import com.bbrownsound.aafviewer.core.AafObject;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import javafx.application.ColorScheme;
+import javafx.application.HostServices;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.image.Image;
+import javafx.scene.input.DragEvent;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.TransferMode;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+
+/** The window: a list of mobs, the timeline and metadata views, and the inspector. */
+final class MainWindow {
+
+  private static final String SITE = "https://brbrown25.github.io/aaf-viewer/";
+  private static final String SAMPLE_TITLE = "Sample project";
+
+  private final Stage stage;
+  private final HostServices services;
+  private final BorderPane root = new BorderPane();
+  private final Label problems = new Label();
+  private final MobList mobList = new MobList(this::openMob);
+  private final TimelineView timelineView = new TimelineView(this::select);
+  private final MetadataView metadataView = new MetadataView(this::select);
+  private final Inspector inspector = new Inspector(this::openMob);
+  private final TabPane tabs = new TabPane();
+  private final StackPane center = new StackPane();
+  private final SplitPane panes = new SplitPane();
+  private final MenuItem close = item("Close File", "Shortcut+W", this::closeDocument);
+  private Document document;
+  private AafObject selected;
+  private AafObject shown;
+  private int loads;
+
+  MainWindow(Stage stage, HostServices services) {
+    this.stage = stage;
+    this.services = services;
+
+    Tab timelineTab = new Tab("Timeline", timelineView);
+    Tab metadataTab = new Tab("Metadata", metadataView);
+    tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+    tabs.getTabs().addAll(timelineTab, metadataTab);
+    tabs.getSelectionModel()
+        .selectedItemProperty()
+        .addListener((o, was, is) -> metadataView.reveal(selected));
+
+    panes.getItems().addAll(mobList, tabs, inspector);
+    panes.setDividerPositions(0.18, 0.76);
+    SplitPane.setResizableWithParent(mobList, false);
+    SplitPane.setResizableWithParent(inspector, false);
+
+    problems.setId("problems");
+    problems.getStyleClass().add("problems");
+    problems.setWrapText(true);
+    problems.setMaxWidth(Double.MAX_VALUE);
+    problems.managedProperty().bind(problems.visibleProperty());
+    problems.setVisible(false);
+
+    root.setTop(new VBox(menuBar(), problems));
+    root.setCenter(center);
+    center.getChildren().setAll(welcome());
+
+    Scene scene = new Scene(root, 1280, 800);
+    scene
+        .getStylesheets()
+        .add(Objects.requireNonNull(MainWindow.class.getResource("app.css")).toExternalForm());
+    scene.addEventHandler(DragEvent.DRAG_OVER, this::dragOver);
+    scene.addEventHandler(DragEvent.DRAG_DROPPED, this::dropped);
+    applyColors(Platform.getPreferences().getColorScheme());
+    Platform.getPreferences().colorSchemeProperty().addListener((o, was, is) -> applyColors(is));
+
+    stage.setScene(scene);
+    stage.setTitle("AAF Viewer");
+    stage
+        .getIcons()
+        .add(
+            new Image(
+                Objects.requireNonNull(MainWindow.class.getResource("icon.png")).toExternalForm()));
+    stage.setMinWidth(720);
+    stage.setMinHeight(480);
+  }
+
+  private MenuBar menuBar() {
+    close.setDisable(true);
+    Menu file =
+        new Menu(
+            "File",
+            null,
+            item("Open…", "Shortcut+O", this::chooseFile),
+            item("Open Sample Project", null, this::openSample),
+            new SeparatorMenuItem(),
+            close,
+            item("Quit", "Shortcut+Q", Platform::exit));
+    Menu view =
+        new Menu(
+            "View",
+            null,
+            item("Timeline", "Shortcut+1", () -> tabs.getSelectionModel().select(0)),
+            item("Metadata", "Shortcut+2", () -> tabs.getSelectionModel().select(1)),
+            new SeparatorMenuItem(),
+            item("Zoom In", "Shortcut+Equals", () -> timelineView.zoom(1.5)),
+            item("Zoom Out", "Shortcut+Minus", () -> timelineView.zoom(1 / 1.5)),
+            item("Fit Timeline", "Shortcut+0", timelineView::fit));
+    Menu help =
+        new Menu(
+            "Help",
+            null,
+            item("Documentation", "F1", () -> services.showDocument(SITE)),
+            item("About AAF Viewer", null, this::about));
+    MenuBar bar = new MenuBar(file, view, help);
+    bar.setUseSystemMenuBar(true);
+    return bar;
+  }
+
+  private static MenuItem item(String text, String key, Runnable action) {
+    MenuItem item = new MenuItem(text);
+    if (key != null) {
+      item.setAccelerator(KeyCombination.valueOf(key));
+    }
+    item.setOnAction(e -> action.run());
+    return item;
+  }
+
+  private VBox welcome() {
+    Label title = new Label("See what is inside an AAF file");
+    title.getStyleClass().add("welcome-title");
+    Label text =
+        new Label(
+            "Open a file, or drop one here. The viewer only reads files and never changes them.");
+    text.setWrapText(true);
+    Button open = new Button("Open a file…");
+    open.setDefaultButton(true);
+    open.setOnAction(e -> chooseFile());
+    Button sample = new Button("Open the sample project");
+    sample.setId("open-sample");
+    sample.setOnAction(e -> openSample());
+    VBox box = new VBox(14, title, text, open, sample);
+    box.setAlignment(Pos.CENTER);
+    box.getStyleClass().add("welcome");
+    return box;
+  }
+
+  void applyColors(ColorScheme scheme) {
+    boolean dark = scheme == ColorScheme.DARK;
+    root.getStyleClass().remove("dark");
+    if (dark) {
+      root.getStyleClass().add("dark");
+    }
+    timelineView.setPalette(dark ? Palette.DARK : Palette.LIGHT);
+  }
+
+  // Opening files
+
+  private void chooseFile() {
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle("Open an AAF file");
+    chooser
+        .getExtensionFilters()
+        .addAll(
+            new FileChooser.ExtensionFilter("AAF files", "*.aaf", "*.AAF"),
+            new FileChooser.ExtensionFilter("All files", "*.*"));
+    File file = chooser.showOpenDialog(stage);
+    if (file != null) {
+      open(file.toPath());
+    }
+  }
+
+  void open(Path path) {
+    open(path, String.valueOf(path.getFileName()));
+  }
+
+  void openSample() {
+    try (InputStream in =
+        Objects.requireNonNull(MainWindow.class.getResourceAsStream("sample.aaf"))) {
+      Path copy = Files.createTempFile("aaf-viewer-sample", ".aaf");
+      copy.toFile().deleteOnExit();
+      Files.copy(in, copy, StandardCopyOption.REPLACE_EXISTING);
+      open(copy, SAMPLE_TITLE);
+    } catch (IOException e) {
+      fail(SAMPLE_TITLE, e);
+    }
+  }
+
+  private void open(Path path, String title) {
+    int load = ++loads;
+    Task<Document> task =
+        new Task<>() {
+          @Override
+          protected Document call() throws IOException {
+            return Document.open(path, title);
+          }
+        };
+    task.setOnSucceeded(e -> {
+      // Opening a second file while the first is loading leaves only the second.
+      if (load == loads) {
+        show(task.getValue());
+      } else {
+        closeQuietly(task.getValue());
+      }
+    });
+    task.setOnFailed(e -> {
+      if (load == loads) {
+        center.getChildren().setAll(document == null ? welcome() : panes);
+        fail(title, task.getException());
+      }
+    });
+    center.getChildren().setAll(new ProgressIndicator());
+    Thread.ofVirtual().name("open-file").start(task);
+  }
+
+  private void fail(String title, Throwable error) {
+    Alert alert = new Alert(Alert.AlertType.ERROR);
+    alert.initOwner(stage);
+    alert.setTitle("AAF Viewer");
+    alert.setHeaderText("Could not open " + title);
+    alert.setContentText(
+        error instanceof OutOfMemoryError
+            ? "The file is too large for the memory this app may use."
+            : Objects.requireNonNullElse(error.getMessage(), error.toString()));
+    alert.show();
+  }
+
+  private void show(Document opened) {
+    clear();
+    document = opened;
+    stage.setTitle(opened.title() + " – AAF Viewer");
+    close.setDisable(false);
+    showProblems(opened.file().problems());
+    center.getChildren().setAll(panes);
+    mobList.show(opened.mobs().mobs());
+    metadataView.show(opened.file().root());
+    tabs.getSelectionModel().select(0);
+    opened.main().ifPresentOrElse(this::openMob, () -> tabs.getSelectionModel().select(1));
+  }
+
+  private void showProblems(List<String> found) {
+    problems.setVisible(!found.isEmpty());
+    if (!found.isEmpty()) {
+      String more = found.size() > 3 ? " … and %d more.".formatted(found.size() - 3) : "";
+      problems.setText(
+          "Parts of this file are damaged and are not shown. "
+              + String.join(" ", found.subList(0, Math.min(3, found.size())))
+              + more);
+    }
+  }
+
+  void closeDocument() {
+    loads++;
+    clear();
+    stage.setTitle("AAF Viewer");
+    center.getChildren().setAll(welcome());
+  }
+
+  private void clear() {
+    selected = null;
+    shown = null;
+    timelineView.show(null);
+    metadataView.show(null);
+    inspector.show(null, null, null);
+    mobList.setRoot(null);
+    problems.setVisible(false);
+    close.setDisable(true);
+    if (document != null) {
+      closeQuietly(document);
+      document = null;
+    }
+  }
+
+  private static void closeQuietly(Document document) {
+    try {
+      document.close();
+    } catch (IOException e) {
+      // Nothing was written, so there is nothing to lose.
+    }
+  }
+
+  // Selecting
+
+  private void openMob(AafObject mob) {
+    shown = mob;
+    selected = null;
+    timelineView.show(document.timeline(mob));
+    tabs.getSelectionModel().select(0);
+    mobList.reveal(mob);
+    select(mob);
+  }
+
+  private void select(AafObject object) {
+    if (object == selected) {
+      return;
+    }
+    selected = object;
+    inspector.show(object, document, shown);
+    timelineView.highlight(object);
+    metadataView.reveal(object);
+  }
+
+  // Drag and drop
+
+  private void dragOver(DragEvent event) {
+    if (dragged(event) != null) {
+      event.acceptTransferModes(TransferMode.COPY);
+    }
+    event.consume();
+  }
+
+  private void dropped(DragEvent event) {
+    File file = dragged(event);
+    if (file != null) {
+      open(file.toPath());
+    }
+    event.setDropCompleted(file != null);
+    event.consume();
+  }
+
+  private static File dragged(DragEvent event) {
+    return event.getDragboard().getFiles().stream()
+        .filter(f -> f.getName().toLowerCase(Locale.ROOT).endsWith(".aaf"))
+        .findFirst()
+        .orElse(null);
+  }
+
+  private void about() {
+    String version =
+        Objects.requireNonNullElse(
+            MainWindow.class.getPackage().getImplementationVersion(), "development version");
+    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+    alert.initOwner(stage);
+    alert.setTitle("About AAF Viewer");
+    alert.setHeaderText("AAF Viewer " + version);
+    alert.setContentText(
+        "Shows what is inside an AAF file.\n\nApache License 2.0. The sample project comes from "
+            + "OpenTimelineIO, under the same license.\n\n"
+            + SITE);
+    alert.show();
+  }
+}

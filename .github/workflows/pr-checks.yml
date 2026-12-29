@@ -72,17 +72,21 @@ jobs:
       - uses: ./.github/actions/setup-build
       - name: Test
         run: ./gradlew test jacocoTestCoverageVerification
+      - name: Package the app
+        run: ./gradlew :app:packageApp
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: test-results-${{ matrix.os }}
-          path: '*/build/reports/tests/'
+          path: |
+            */build/reports/tests/
+            app/build/screenshots/
       - name: Upload coverage to Codecov
         if: matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: core/build/reports/jacoco/test/jacocoTestReport.xml
+          files: core/build/reports/jacoco/test/jacocoTestReport.xml,app/build/reports/jacoco/test/jacocoTestReport.xml
           flags: unittests
 
   # The one check that branch protection should require.

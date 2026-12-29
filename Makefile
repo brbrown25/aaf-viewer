@@ -1,6 +1,13 @@
-.PHONY: all build test check format coverage clean docs docs-serve
+.PHONY: all run package build test check format coverage clean docs docs-serve
 
 all: check
+
+run:
+	./gradlew :app:run
+
+package:
+	./gradlew :app:packageApp
+	@echo "The app is in app/build/package/app-image"
 
 build:
 	./gradlew assemble

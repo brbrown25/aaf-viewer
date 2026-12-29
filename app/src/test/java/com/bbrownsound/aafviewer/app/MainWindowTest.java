@@ -7,17 +7,27 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.bbrownsound.aafviewer.app.GraphLayout.Box;
 import com.bbrownsound.aafviewer.app.TimelineLayout.Placed;
+import com.bbrownsound.aafviewer.core.AafObject;
+import com.bbrownsound.aafviewer.core.graph.ClassModel;
+import com.bbrownsound.aafviewer.core.graph.Connections;
+import com.bbrownsound.aafviewer.core.graph.Graph;
 import com.bbrownsound.aafviewer.core.timeline.Block;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
 import javafx.application.ColorScheme;
+import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
@@ -145,17 +155,132 @@ class MainWindowTest {
     Placed clip = placed(b -> b.kind() == Block.Kind.CLIP);
     Fx.run(() -> {
       view().select(clip);
-      tabs().getSelectionModel().select(1);
+      tabs().getSelectionModel().select(2);
     });
     assertEquals(clip.block().object(), Fx.get(() -> metadata().selected().object()));
     Fx.screenshot(stage, "metadata");
   }
 
   @Test
+  void connectionsLeadFromTheSequenceToTheFiles() throws Exception {
+    openRealProject();
+    showDiagram(1, connections());
+    Fx.screenshot(stage, "connections");
+    GraphLayout before = connections().currentLayout();
+    Box sequence = before.boxes().getFirst();
+    assertEquals(Graph.Kind.SEQUENCE, sequence.node().kind());
+
+    clickBox(connections(), sequence, 14, 1);
+    GraphLayout open = nextLayout(connections(), before);
+    assertTrue(open.boxes().size() > before.boxes().size());
+    Fx.screenshot(stage, "connections-open");
+
+    Fx.run(() -> button("Open all").fire());
+    GraphLayout all = nextLayout(connections(), open);
+    assertTrue(all.boxes().size() > open.boxes().size() + 20);
+    Fx.run(() -> connections().fit());
+    Fx.screenshot(stage, "connections-all");
+
+    Fx.run(() -> button("Close all").fire());
+    GraphLayout closed = nextLayout(connections(), all);
+    Box clip = box(closed, "KOLL-HD.mp4");
+    clickBox(connections(), clip, 60, 1);
+    assertEquals("KOLL-HD.mp4", text("#inspector-title"));
+    Fx.screenshot(stage, "connections-selected");
+    Fx.run(() -> ((CheckBox) find("#connections-definitions")).fire());
+    nextLayout(connections(), closed);
+    Fx.run(() -> window.applyColors(ColorScheme.DARK));
+    Fx.screenshot(stage, "connections-dark");
+  }
+
+  @Test
+  void theSelectionFollowsToTheConnections() throws Exception {
+    openRealProject();
+    Placed clip = placed(b -> b.kind() == Block.Kind.CLIP && b.label().equals("KOLL-HD.mp4"));
+    click(clip, 22, 1);
+    showDiagram(1, connections());
+    // The clip is inside the sequence, which is closed.
+    Fx.run(() -> window.fit());
+    Fx.run(() -> ((Button) find("#inspector-open")).fire());
+    assertEquals("Master clip · AAF class MasterMob", text("#inspector-type"));
+    assertEquals(1, tabs().getSelectionModel().getSelectedIndex());
+    assertEquals(
+        Graph.Kind.CLIP,
+        Fx.get(() -> connections().currentLayout().find(connections().selected()).node().kind()));
+  }
+
+  @Test
+  void theKeyboardMovesThroughADiagram() throws Exception {
+    openRealProject();
+    showDiagram(1, connections());
+    Fx.run(() -> connections().highlight(null));
+    pressIn(connections(), KeyCode.RIGHT);
+    Object first = connections().selected();
+    pressIn(connections(), KeyCode.RIGHT);
+    Object second = connections().selected();
+    assertNotEquals(first, second);
+    pressIn(connections(), KeyCode.PLUS);
+    pressIn(connections(), KeyCode.MINUS);
+    pressIn(connections(), KeyCode.LEFT);
+    GraphLayout before = connections().currentLayout();
+    pressIn(connections(), KeyCode.ENTER);
+    assertNotEquals(before, nextLayout(connections(), before));
+  }
+
+  @Test
+  void theClassModelExplainsAClass() throws Exception {
+    openRealProject();
+    showDiagram(3, classes());
+    Fx.screenshot(stage, "classes");
+    GraphLayout used = classes().currentLayout();
+    clickBox(classes(), box(used, "SourceClip"), 30, 1);
+    assertEquals("SourceClip", text("#inspector-title"));
+    assertTrue(text("#inspector-explanation").startsWith("A reference to part of another mob"));
+
+    clickBox(classes(), box(used, "MobSlot"), 30, 2);
+    GraphLayout around = nextLayout(classes(), used);
+    assertTrue(around.boxes().size() < used.boxes().size());
+    Fx.screenshot(stage, "classes-around");
+
+    Fx.run(() -> {
+      @SuppressWarnings("unchecked")
+      ComboBox<ClassModel.Scope> scope = (ComboBox<ClassModel.Scope>) find("#classes-scope");
+      scope.setValue(ClassModel.Scope.ALL);
+    });
+    GraphLayout all = nextLayout(classes(), around);
+    assertTrue(all.boxes().size() > used.boxes().size());
+    Fx.run(() -> ((CheckBox) find("#classes-properties")).fire());
+    GraphLayout detailed = nextLayout(classes(), all);
+    Fx.run(() -> ((CheckBox) find("#classes-references")).fire());
+    nextLayout(classes(), detailed);
+    Fx.run(() -> window.fit());
+    Fx.screenshot(stage, "classes-all");
+  }
+
+  @Test
+  void everySampleCanBeArrangedWithEverythingOpen() throws Exception {
+    for (Path sample : Samples.healthy()) {
+      try (Document document = Document.open(sample, "sample")) {
+        Set<AafObject> open = new HashSet<>();
+        document.mobs().mobs().forEach(m -> open.addAll(Connections.withContents(m)));
+        Graph graph = document.connections().from(null, open, true);
+        long before = System.nanoTime();
+        GraphLayout layout = GraphLayout.of(graph, n -> 150);
+        assertEquals(graph.allNodes().count(), layout.boxes().size());
+        assertEquals(graph.edges().size(), layout.lines().size(), sample::toString);
+        assertTrue(System.nanoTime() - before < 20_000_000_000L, sample::toString);
+        System.out.printf(
+            "%s: %d boxes, %d ms%n",
+            sample.getFileName(), layout.boxes().size(), (System.nanoTime() - before) / 1_000_000);
+      }
+    }
+  }
+
+  @Test
   void searchStepsThroughMatches() throws Exception {
     openRealProject();
     Fx.run(() -> {
-      tabs().getSelectionModel().select(1);
+      tabs().getSelectionModel().select(2);
       ((TextField) metadata().lookup("#metadata-search")).setText("locator");
       metadata().findNext();
     });
@@ -235,7 +360,86 @@ class MainWindowTest {
   }
 
   private MetadataView metadata() {
-    return (MetadataView) tabs().getTabs().get(1).getContent();
+    return (MetadataView) tabs().getTabs().get(2).getContent();
+  }
+
+  private GraphView connections() {
+    return ((ConnectionsView) tabs().getTabs().get(1).getContent()).graph();
+  }
+
+  private GraphView classes() {
+    return ((ClassModelView) tabs().getTabs().get(3).getContent()).graph();
+  }
+
+  private void showDiagram(int tab, GraphView diagram) throws Exception {
+    Fx.run(() -> tabs().getSelectionModel().select(tab));
+    Fx.settle(stage);
+    nextLayout(diagram, null);
+  }
+
+  /** Waits until a diagram has been arranged again. */
+  private static GraphLayout nextLayout(GraphView diagram, GraphLayout before) throws Exception {
+    return Fx.waitForValue(() -> {
+      GraphLayout layout = diagram.currentLayout();
+      return layout == before ? null : layout;
+    });
+  }
+
+  private static Box box(GraphLayout layout, String title) {
+    return layout.boxes().stream()
+        .filter(b -> b.node().title().equals(title))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private Button button(String text) {
+    return stage.getScene().getRoot().lookupAll(".button").stream()
+        .filter(Button.class::isInstance)
+        .map(Button.class::cast)
+        .filter(b -> b.getText().equals(text))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private void clickBox(GraphView diagram, Box box, double inBox, int count) throws Exception {
+    Fx.run(() -> {
+      Point2D at = diagram.onCanvas(box.area().getMinX() + inBox, box.area().getMinY() + 16);
+      Point2D point = diagram.canvas().localToScene(at);
+      diagram.canvas().fireEvent(mouse(MouseEvent.MOUSE_PRESSED, point, count));
+      diagram.canvas().fireEvent(mouse(MouseEvent.MOUSE_CLICKED, point, count));
+    });
+  }
+
+  private static MouseEvent mouse(EventType<MouseEvent> type, Point2D at, int count) {
+    double x = at.getX();
+    double y = at.getY();
+    return new MouseEvent(
+        type,
+        x,
+        y,
+        x,
+        y,
+        MouseButton.PRIMARY,
+        count,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        true,
+        null);
+  }
+
+  private static void pressIn(GraphView diagram, KeyCode code) throws Exception {
+    Fx.run(() ->
+        diagram
+            .canvas()
+            .fireEvent(
+                new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false)));
   }
 
   private Placed firstPlaced(Predicate<Block> wanted) {
@@ -254,28 +458,7 @@ class MainWindowTest {
       Node canvas = view().lookup("#timeline-canvas");
       double[] at = view().onCanvas(placed);
       Point2D point = canvas.localToScene(at[0] + inBar, at[1] + 10);
-      double x = point.getX();
-      double y = point.getY();
-      canvas.fireEvent(
-          new MouseEvent(
-              MouseEvent.MOUSE_PRESSED,
-              x,
-              y,
-              x,
-              y,
-              MouseButton.PRIMARY,
-              count,
-              false,
-              false,
-              false,
-              false,
-              true,
-              false,
-              false,
-              true,
-              false,
-              true,
-              null));
+      canvas.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, point, count));
     });
   }
 

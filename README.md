@@ -11,10 +11,12 @@ AAF (Advanced Authoring Format) carries a project from one application to anothe
 ![The timeline view](docs/content/images/expanded-clip.png)
 
 - **Timeline:** see a sequence as tracks of blocks, and open any block to see its effects, layers and sources, back to the tape.
+- **Connections:** follow the references from a sequence, through its clips, to the files and tapes.
 - **Metadata:** browse and search every object and property in the file.
+- **Class model:** see which kinds of object the format has, and how they fit together.
 - **Explanations:** click anything to read what it is for.
 
-**Status: alpha.** You can [download it](https://github.com/brbrown25/aaf-viewer/releases) and try it. Diagrams of the connections between mobs and of the class model come next, then teaching material.
+**Status: alpha.** You can [download it](https://github.com/brbrown25/aaf-viewer/releases) and try it. Teaching material comes next.
 
 ## Try it
 

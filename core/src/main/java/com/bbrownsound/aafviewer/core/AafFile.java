@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 /**
@@ -88,6 +90,25 @@ public final class AafFile implements AutoCloseable {
 
   public MetaDictionary dictionary() {
     return dictionary;
+  }
+
+  /** The object that describes a class, or empty for a class this file does not describe. */
+  public Optional<AafObject> definitionOf(ClassDef type) {
+    return classDefinitions().filter(d -> type.id().toString().equals(d.key())).findFirst();
+  }
+
+  /** The class that an object describes, or empty when the object is not the definition of one. */
+  public Optional<ClassDef> classDescribedBy(AafObject object) {
+    return classDefinitions()
+        .filter(d -> d == object)
+        .findFirst()
+        .map(d -> dictionary.classDef(Auid.parse(d.key())));
+  }
+
+  private Stream<AafObject> classDefinitions() {
+    AafProperty definitions =
+        child(root, BuiltIns.META_DICTIONARY).property(BuiltIns.CLASS_DEFINITIONS);
+    return definitions == null ? Stream.empty() : definitions.children().stream();
   }
 
   /** Every mob: compositions, master mobs and sources. */

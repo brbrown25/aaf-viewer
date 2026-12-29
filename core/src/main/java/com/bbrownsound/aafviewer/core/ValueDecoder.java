@@ -126,6 +126,7 @@ final class ValueDecoder {
       }
       case TypeDef.IndirectType t -> indirect(in, depth);
       case TypeDef.OpaqueType t -> opaque(in);
+      case TypeDef.ReferenceType t -> throw new IOException("a " + t.name() + " stored as data");
       case TypeDef.StructuralType t -> throw new IOException("a " + t.name() + " stored as data");
       case null -> throw new IOException("its type is not described in this file");
     };

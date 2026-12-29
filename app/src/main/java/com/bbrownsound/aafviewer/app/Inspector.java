@@ -81,7 +81,13 @@ final class Inspector extends VBox {
       boolean mob = object.isA("Mob");
       title.setText(document.name(object));
       type.setText((mob ? MobInfo.role(object) + " · " : "") + "AAF class " + object.className());
-      explanation.setText(Explanations.of(object));
+      // For the definition of a class, what that class is for says more.
+      explanation.setText(
+          document
+              .file()
+              .classDescribedBy(object)
+              .map(Explanations::of)
+              .orElseGet(() -> Explanations.of(object)));
       properties.getItems().setAll(object.properties());
       target = mob ? object : document.mobs().sourceOf(object).orElse(null);
       open.setText(mob ? "Show on its own timeline" : "Go to the source");

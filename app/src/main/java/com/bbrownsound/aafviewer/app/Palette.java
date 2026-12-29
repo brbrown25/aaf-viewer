@@ -1,10 +1,11 @@
 package com.bbrownsound.aafviewer.app;
 
+import com.bbrownsound.aafviewer.core.graph.Graph;
 import com.bbrownsound.aafviewer.core.timeline.Block;
 import com.bbrownsound.aafviewer.core.timeline.Track;
 import javafx.scene.paint.Color;
 
-/** The timeline's colours, for a light or a dark window. */
+/** The colours of the timeline and the diagrams, for a light or a dark window. */
 record Palette(
     Color background,
     Color alternate,
@@ -72,5 +73,27 @@ record Palette(
       case LAYER_REFERENCE, TIMECODE, OTHER -> neutral;
       case GAP -> Color.TRANSPARENT;
     };
+  }
+
+  /** The colour of a box in a diagram. */
+  Color fill(Graph.Kind kind) {
+    return switch (kind) {
+      case SEQUENCE -> effect;
+      case CLIP, CLASS -> picture;
+      case SOURCE -> source;
+      case DEFINITION -> transition;
+      case OBJECT, UNUSED_CLASS -> neutral;
+      case MISSING -> background;
+    };
+  }
+
+  /** The colour of a line in a diagram. */
+  Color line(Graph.Link link) {
+    return link == Graph.Link.SOURCE ? text : faintText;
+  }
+
+  /** The colour of the edge of a box in a diagram. */
+  Color outline() {
+    return faintText;
   }
 }

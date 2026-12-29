@@ -33,12 +33,38 @@ An **effect** opens into the pieces it works on. A **stack of layers** opens int
 | --- | --- | --- |
 | Zoom | Pinch, or scroll with ++ctrl++ (++cmd++ on a Mac) | ++plus++ and ++minus++ |
 | Show everything | **Fit** | ++ctrl+0++ (++cmd+0++) |
+| Move around a diagram | Drag, or scroll | Arrow keys |
 | Move between blocks | Click | Arrow keys |
 | Open or close a block | Arrow or double-click | ++enter++ |
-| Switch views | Tabs | ++ctrl+1++ and ++ctrl+2++ |
+| Switch views | Tabs | ++ctrl+1++ to ++ctrl+4++ |
+
+## The connections
+
+![The sample project as mobs that refer to each other](images/connections.png)
+
+The **Connections** tab shows the same project as boxes and lines. Each box is a mob, and each line leads from something that is used to where it comes from. From left to right you see the sequence, its master clips, the media files, and what those were made from. A number such as ×5 says how often it is used.
+
+- **Open a box** with its arrow, or double-click it, to see the objects inside. Inside, a line with a diamond means that one object owns the other. **Open all** opens everything in the selected box.
+- **Whole file** adds the mobs that the selected one does not use.
+- **Definitions** adds the data kinds, effects and codecs that the visible objects point at, with dashed lines.
+- A box with a dashed edge is a source that was not saved in the file. An application that opens the AAF has to find it some other way.
+
+The notes that applications add to almost every object (`TaggedValue` and `KLVData`) are left out here. The metadata shows them.
 
 ## The metadata
 
 ![The same file as a tree of objects](images/metadata.png)
 
 The **Metadata** tab shows the file as it is stored: objects, their properties, and the objects inside those. It opens at whatever you selected on the timeline. Double-click a reference to go to the object it points at, and use the search box to find any name or value.
+
+## The class model
+
+![The classes that the sample project uses](images/classes.png)
+
+AAF describes its data in classes, as an object-oriented programming language does, and every file carries that description with it. The **Class model** tab draws it. A hollow arrow points at the class that is extended: a `SourceClip` is a kind of `Segment`, which is a kind of `Component`.
+
+Double-click a class to see only what it is linked to. This is `MobSlot`, the class for a track. A `Mob` owns many of them, each one owns a `Segment`, and there are two kinds:
+
+![MobSlot and the classes around it](images/classes-around.png)
+
+In a list of properties, `[0..1]` marks one that can be left out. The list at the top also offers every class that the file describes, including those it has no objects of. Those are grey.

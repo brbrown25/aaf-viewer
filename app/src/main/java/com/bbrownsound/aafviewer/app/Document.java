@@ -2,8 +2,8 @@ package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.core.AafFile;
 import com.bbrownsound.aafviewer.core.AafObject;
+import com.bbrownsound.aafviewer.core.graph.Connections;
 import com.bbrownsound.aafviewer.core.timeline.MobIndex;
-import com.bbrownsound.aafviewer.core.timeline.MobInfo;
 import com.bbrownsound.aafviewer.core.timeline.Timeline;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -18,6 +18,7 @@ final class Document implements AutoCloseable {
   private final String title;
   private final MobIndex mobs;
   private final Optional<AafObject> main;
+  private final Connections connections;
   private final Map<AafObject, Timeline> timelines = new HashMap<>();
 
   private Document(AafFile file, String title) {
@@ -25,6 +26,7 @@ final class Document implements AutoCloseable {
     this.title = title;
     mobs = new MobIndex(file);
     main = mobs.main();
+    connections = new Connections(mobs);
   }
 
   static Document open(Path path, String title) throws IOException {
@@ -49,6 +51,10 @@ final class Document implements AutoCloseable {
     return mobs;
   }
 
+  Connections connections() {
+    return connections;
+  }
+
   /** The mob to show first, or empty when none has tracks. */
   Optional<AafObject> main() {
     return main;
@@ -56,17 +62,7 @@ final class Document implements AutoCloseable {
 
   /** What to call an object: its own name, or that of the clip or effect it uses. */
   String name(AafObject object) {
-    if (object.isA("Mob")) {
-      return MobInfo.name(object);
-    }
-    if (object.isA("OperationGroup")) {
-      return MobInfo.effectName(object);
-    }
-    return object
-        .text("Name")
-        .or(() -> object.text("SlotName"))
-        .or(() -> mobs.sourceOf(object).map(MobInfo::name))
-        .orElse(object.className());
+    return mobs.name(object);
   }
 
   /** The timeline of a mob. It is made once, so that its blocks stay the same objects. */

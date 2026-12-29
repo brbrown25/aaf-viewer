@@ -2,7 +2,12 @@ description = "Reads AAF files: container, object tree, dictionary and typed pro
 
 dependencies {
     // Reads the Compound File container that AAF files are stored in.
-    implementation("org.apache.poi:poi:5.4.1")
+    implementation("org.apache.poi:poi:5.5.1")
+    constraints {
+        implementation("org.apache.logging.log4j:log4j-api:2.26.1") {
+            because("POI asks for a version affected by GHSA-qv9r-c865-cp47")
+        }
+    }
 
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")

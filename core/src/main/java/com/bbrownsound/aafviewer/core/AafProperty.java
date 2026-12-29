@@ -87,7 +87,7 @@ public final class AafProperty {
   /** The decoded value. Bytes that cannot be decoded come back as a raw value, not an error. */
   public AafValue value() {
     if (value == null) {
-      value = owner.file().decoder().decode(this);
+      value = new ValueDecoder(owner.file()).decode(this);
     }
     return value;
   }

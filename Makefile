@@ -1,0 +1,38 @@
+.PHONY: all build test check format coverage clean docs docs-serve
+
+all: check
+
+build:
+	./gradlew assemble
+
+test:
+	./gradlew test
+
+check:
+	./gradlew check
+
+format:
+	./gradlew spotlessApply
+
+coverage:
+	./gradlew jacocoTestReport jacocoTestCoverageVerification
+	@echo "Report: core/build/reports/jacoco/test/html/index.html"
+
+clean:
+	./gradlew clean
+
+# Docs. These targets keep a private virtualenv in .venv, because a globally installed mkdocs does
+# not have the Material theme.
+VENV := .venv
+DOCS_STAMP := $(VENV)/.docs-requirements
+
+$(DOCS_STAMP): docs/requirements.txt
+	python3 -m venv $(VENV)
+	$(VENV)/bin/pip install --quiet -r docs/requirements.txt
+	@touch $@
+
+docs: $(DOCS_STAMP)
+	cd docs && ../$(VENV)/bin/mkdocs build --strict --site-dir ../build/docs-site
+
+docs-serve: $(DOCS_STAMP)
+	cd docs && ../$(VENV)/bin/mkdocs serve

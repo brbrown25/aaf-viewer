@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- The object tree hands out its own nodes on purpose: they are read-only and meant to be shared. -->
+  <Match>
+    <Package name="com.bbrownsound.aafviewer.core"/>
+    <Bug code="EI,EI2"/>
+  </Match>
+</FindBugsFilter>

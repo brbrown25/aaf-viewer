@@ -1,0 +1,33 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Docs
+site/
+.venv/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Java
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+
+# Samples to test with locally but not publish: it is not clear that we may.
+# The tests use these when they are there. See samples/README.md.
+samples/local/
+samples/aaf-sdk/converted/
+samples/aaf-sdk/original/RealWorldSample1.aaf
+core/src/test/resources/infodumper/RealWorldSample1.txt.gz
+core/src/test/resources/infodumper/AVID_Newscutter_sequence_*.txt.gz
+core/src/test/resources/infodumper/axExample_*.txt.gz
+core/src/test/resources/infodumper/test*.txt.gz

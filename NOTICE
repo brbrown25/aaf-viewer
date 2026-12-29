@@ -1,0 +1,16 @@
+aaf-viewer
+Copyright 2026 brbrown25
+Licensed under the Apache License, Version 2.0
+
+The files in samples/aaf-sdk come from the AAF SDK, or were made with it, and are covered by the
+AAF SDK Public Source License Version 2.0 (samples/aaf-sdk/LEGAL/AAFSDKPSL.TXT) and not by the
+Apache License. The rest of this project contains no AAF SDK code.
+
+The Source Code version of the AAF SDK used herein is available from brbrown25
+(https://github.com/brbrown25/aaf) and/or the Advanced Media Workflow Association, Inc., under the
+terms of the AAF SDK Public Source License Version 2.0. A copy of this license is available at
+www.amwa.tv/licenses.
+
+The files in samples/opentimelineio, one of which is the app's sample project, are from the
+OpenTimelineIO AAF adapter (https://github.com/OpenTimelineIO/otio-aaf-adapter), copyright
+Contributors to the OpenTimelineIO project, under the Apache License, Version 2.0.

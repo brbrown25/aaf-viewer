@@ -1,0 +1,39 @@
+name: Bug report
+description: A file does not open, or something is shown wrongly.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: aaf-viewer version or commit
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "macOS 27, Windows 11, Ubuntu 26.04"
+    validations:
+      required: true
+  - type: input
+    id: application
+    attributes:
+      label: Application that made the AAF file
+      placeholder: "Media Composer 2026.10"
+  - type: textarea
+    id: file
+    attributes:
+      label: The file
+      description: Attach the file as a .zip if you may share it publicly. An AAF can hold names, file paths and media.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error text
+      render: text

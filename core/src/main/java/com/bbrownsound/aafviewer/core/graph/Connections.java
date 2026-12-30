@@ -40,10 +40,16 @@ public final class Connections {
   private static final int MAX_LINE = 44;
 
   private final MobIndex mobs;
+  private final int limit;
   private final Map<AafObject, List<AafObject>> references = new HashMap<>();
 
   public Connections(MobIndex mobs) {
+    this(mobs, MAX_NODES);
+  }
+
+  Connections(MobIndex mobs, int limit) {
     this.mobs = mobs;
+    this.limit = limit;
   }
 
   /**
@@ -139,7 +145,7 @@ public final class Connections {
     Graph build(AafObject start, boolean definitions) {
       List<Node> nodes = new ArrayList<>();
       Collection<AafObject> all = start == null ? mobs.mobs() : reachable(start);
-      List<AafObject> used = all.stream().limit(MAX_NODES).toList();
+      List<AafObject> used = all.stream().limit(limit).toList();
       cut = used.size() < all.size();
       shown.addAll(used);
       for (AafObject mob : used) {
@@ -229,7 +235,7 @@ public final class Connections {
 
     /** Adds an object and, if it is open, what it owns. */
     private boolean add(AafObject object, List<Node> into) {
-      if (shown.size() >= MAX_NODES) {
+      if (shown.size() >= limit) {
         cut = true;
         return false;
       }

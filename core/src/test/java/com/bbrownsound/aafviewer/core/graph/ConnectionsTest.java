@@ -12,14 +12,22 @@ import com.bbrownsound.aafviewer.core.graph.Graph.Kind;
 import com.bbrownsound.aafviewer.core.graph.Graph.Link;
 import com.bbrownsound.aafviewer.core.graph.Graph.Node;
 import com.bbrownsound.aafviewer.core.timeline.MobIndex;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.apache.poi.poifs.filesystem.DirectoryNode;
+import org.apache.poi.poifs.filesystem.DocumentNode;
+import org.apache.poi.poifs.filesystem.POIFSDocument;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ConnectionsTest {
 
@@ -128,6 +136,67 @@ class ConnectionsTest {
           assertTrue(keys.contains(edge.from()) && keys.contains(edge.to()), sample::toString);
         }
       }
+    }
+  }
+
+  @Test
+  void showsSourcesThatAreNotInTheFile(@TempDir Path folder) throws IOException {
+    Path copy = Files.copy(Samples.MULTITRACK, folder.resolve("missing.aaf"));
+    try (POIFSFileSystem container = new POIFSFileSystem(copy.toFile(), false)) {
+      changeSources(container.getRoot(), 0);
+      container.writeFilesystem();
+    }
+    try (AafFile file = AafFile.open(copy)) {
+      MobIndex mobs = new MobIndex(file);
+      AafObject sequence = mobs.main().orElseThrow();
+      Graph graph = new Connections(mobs).from(sequence, Set.of(), false);
+      List<Node> missing = graph.nodes().stream().filter(n -> n.kind() == Kind.MISSING).toList();
+      assertEquals(6, graph.nodes().size());
+      assertEquals(5, missing.size());
+      assertFalse(missing.getFirst().expandable());
+      Set<Object> targets = graph.edges().stream().map(Edge::to).collect(Collectors.toSet());
+      assertEquals(missing.stream().map(Node::key).collect(Collectors.toSet()), targets);
+    }
+  }
+
+  /** Changes the last byte of every mob identifier inside the mobs, but not those of the mobs. */
+  private static void changeSources(DirectoryNode folder, int depth) throws IOException {
+    for (var entry : folder) {
+      if (entry instanceof DirectoryNode inner) {
+        changeSources(inner, depth + 1);
+      } else if (depth > 3 && entry.getName().equals("properties")) {
+        byte[] data;
+        try (var in = folder.createDocumentInputStream(entry)) {
+          data = in.readAllBytes();
+        }
+        for (int i = 0; i + 32 <= data.length; i++) {
+          if (data[i] == 0x06
+              && data[i + 1] == 0x0a
+              && data[i + 2] == 0x2b
+              && data[i + 12] == 0x13) {
+            data[i + 31] ^= 0x55;
+          }
+        }
+        new POIFSDocument((DocumentNode) entry).replaceContents(new ByteArrayInputStream(data));
+      }
+    }
+  }
+
+  @Test
+  void stopsAtTheLimit() throws IOException {
+    try (AafFile file = AafFile.open(Samples.MULTITRACK)) {
+      MobIndex mobs = new MobIndex(file);
+      AafObject sequence = mobs.main().orElseThrow();
+      Set<AafObject> open = Connections.withContents(sequence);
+      Graph few = new Connections(mobs, 10).from(sequence, open, false);
+      assertTrue(few.cut());
+      assertEquals(10, few.allNodes().count());
+      Graph some = new Connections(mobs, 60).from(sequence, open, false);
+      assertTrue(some.cut());
+      assertEquals(60, some.allNodes().count());
+      Set<Object> keys = some.allNodes().map(Node::key).collect(Collectors.toSet());
+      assertTrue(
+          some.edges().stream().allMatch(e -> keys.contains(e.from()) && keys.contains(e.to())));
     }
   }
 

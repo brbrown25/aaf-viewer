@@ -29,12 +29,15 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TreeItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -210,6 +213,113 @@ class MainWindowTest {
   }
 
   @Test
+  void theDiagramMarksWhatWasSelectedOnTheTimeline() throws Exception {
+    openRealProject();
+    Placed clip = placed(b -> b.kind() == Block.Kind.CLIP);
+    Fx.run(() -> view().select(clip));
+    showDiagram(1, connections());
+    AafObject sequence = Fx.get(() -> (AafObject) shownBoxes(connections()).getFirst().key());
+    // The clip is inside the sequence, which is closed.
+    assertEquals(sequence, Fx.get(() -> connections().selected()));
+
+    GraphLayout closed = connections().currentLayout();
+    Fx.run(() -> button("Open all").fire());
+    nextLayout(connections(), closed);
+    Fx.run(() -> tabs().getSelectionModel().select(0));
+    Fx.run(() -> view().select(clip));
+    Fx.run(() -> tabs().getSelectionModel().select(1));
+    assertEquals(clip.block().object(), Fx.get(() -> connections().selected()));
+
+    GraphLayout open = connections().currentLayout();
+    Fx.run(() -> button("Close all").fire());
+    nextLayout(connections(), open);
+    assertEquals(sequence, Fx.get(() -> connections().selected()));
+  }
+
+  @Test
+  void theListLeadsToAMobInTheOpenView() throws Exception {
+    openRealProject();
+    showDiagram(1, connections());
+    GraphLayout sequence = connections().currentLayout();
+    AafObject clip = chooseInList("KOLL-HD.mp4");
+    GraphLayout around = nextLayout(connections(), sequence);
+    assertEquals(1, tabs().getSelectionModel().getSelectedIndex());
+    assertEquals(clip, around.boxes().getFirst().node().key());
+    assertEquals(clip, Fx.get(() -> connections().selected()));
+
+    Fx.run(() -> ((CheckBox) find("#connections-whole")).fire());
+    GraphLayout whole = nextLayout(connections(), around);
+    assertTrue(whole.boxes().size() > around.boxes().size());
+    assertEquals(clip, Fx.get(() -> connections().selected()));
+
+    Fx.run(() -> tabs().getSelectionModel().select(2));
+    chooseInList("out-b (loop)-HD.mp4");
+    assertEquals(0, tabs().getSelectionModel().getSelectedIndex());
+    assertEquals("out-b (loop)-HD.mp4", text("#inspector-title"));
+  }
+
+  @Test
+  void theMenuActsOnTheOpenView() throws Exception {
+    openRealProject();
+    double fitted = Fx.get(() -> placedWidth());
+    choose("Zoom In");
+    assertTrue(Fx.get(() -> placedWidth()) > fitted);
+    choose("Fit");
+    assertEquals(fitted, Fx.get(() -> placedWidth()), 0.01);
+
+    choose("Connections");
+    nextLayout(connections(), null);
+    checkZoom(connections());
+    choose("Class Model");
+    nextLayout(classes(), null);
+    checkZoom(classes());
+    choose("Metadata");
+    assertEquals(2, tabs().getSelectionModel().getSelectedIndex());
+    choose("Timeline");
+    assertEquals(0, tabs().getSelectionModel().getSelectedIndex());
+  }
+
+  @Test
+  void aSourceThatIsNotInTheFileIsExplained() throws Exception {
+    openRealProject();
+    showDiagram(1, connections());
+    GraphLayout before = connections().currentLayout();
+    Fx.run(() -> connections().show(GraphViewTest.oneOf(Graph.Kind.MISSING), null));
+    GraphLayout missing = nextLayout(connections(), before);
+    clickBox(connections(), missing.boxes().getFirst(), 30, 1);
+    assertTrue(Fx.get(() -> statusOf(1)).contains("not saved with it"), () -> statusOf(1));
+  }
+
+  @Test
+  void openAllNeedsASelection() throws Exception {
+    openRealProject();
+    showDiagram(1, connections());
+    Fx.run(() -> connections().highlight(null));
+    Fx.run(() -> button("Open all").fire());
+    assertEquals("Select a box first.", Fx.get(() -> statusOf(1)));
+  }
+
+  @Test
+  void theNeighbourhoodOfAClassFollowsTheSelection() throws Exception {
+    openRealProject();
+    showDiagram(3, classes());
+    GraphLayout used = classes().currentLayout();
+    clickBox(classes(), box(used, "MobSlot"), 30, 2);
+    GraphLayout slot = nextLayout(classes(), used);
+    clickBox(classes(), box(slot, "Segment"), 30, 2);
+    GraphLayout segment = nextLayout(classes(), slot);
+    assertTrue(segment.boxes().stream().anyMatch(b -> b.node().title().equals("Filler")));
+
+    Fx.run(() -> tabs().getSelectionModel().select(0));
+    Placed clip = placed(b -> b.kind() == Block.Kind.CLIP);
+    Fx.run(() -> view().select(clip));
+    Fx.run(() -> tabs().getSelectionModel().select(3));
+    GraphLayout around = nextLayout(classes(), segment);
+    Box marked = Fx.get(() -> around.find(classes().selected()));
+    assertEquals(clip.block().object().className(), marked.node().title());
+  }
+
+  @Test
   void theKeyboardMovesThroughADiagram() throws Exception {
     openRealProject();
     showDiagram(1, connections());
@@ -361,6 +471,61 @@ class MainWindowTest {
 
   private MetadataView metadata() {
     return (MetadataView) tabs().getTabs().get(2).getContent();
+  }
+
+  private static List<Graph.Node> shownBoxes(GraphView diagram) {
+    return diagram.currentLayout().boxes().stream().map(Box::node).toList();
+  }
+
+  private String statusOf(int tab) {
+    return ((Label) ((BorderPane) tabs().getTabs().get(tab).getContent()).getBottom()).getText();
+  }
+
+  /** How wide the first clip of the timeline is on the screen. */
+  private double placedWidth() {
+    return firstPlaced(b -> b.kind() == Block.Kind.CLIP).width();
+  }
+
+  private void checkZoom(GraphView diagram) throws Exception {
+    choose("Fit");
+    double fitted = Fx.get(() -> scale(diagram));
+    choose("Zoom In");
+    double nearer = Fx.get(() -> scale(diagram));
+    assertTrue(nearer > fitted);
+    choose("Zoom Out");
+    assertEquals(fitted, Fx.get(() -> scale(diagram)), 0.001);
+  }
+
+  static double scale(GraphView diagram) {
+    return diagram.onCanvas(1, 0).getX() - diagram.onCanvas(0, 0).getX();
+  }
+
+  /** Chooses an item of the menu bar. */
+  private void choose(String name) throws Exception {
+    Fx.run(() ->
+        ((MenuBar) stage.getScene().getRoot().lookup(".menu-bar"))
+            .getMenus().stream()
+                .flatMap(m -> m.getItems().stream())
+                .filter(i -> name.equals(i.getText()))
+                .findFirst()
+                .orElseThrow()
+                .fire());
+  }
+
+  /** Selects a mob in the list on the left, as a click does. */
+  private AafObject chooseInList(String name) throws Exception {
+    return Fx.get(() -> {
+      MobList list = (MobList) stage.getScene().getRoot().lookup(".tree-view");
+      for (TreeItem<Object> group : list.getRoot().getChildren()) {
+        for (TreeItem<Object> item : group.getChildren()) {
+          if (item.getValue() instanceof AafObject mob && name.equals(Display.mob(mob))) {
+            list.getSelectionModel().select(item);
+            return mob;
+          }
+        }
+      }
+      throw new AssertionError(name);
+    });
   }
 
   private GraphView connections() {

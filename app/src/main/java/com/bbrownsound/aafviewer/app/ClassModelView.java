@@ -156,6 +156,7 @@ final class ClassModelView extends BorderPane {
     ClassDef type = file.classDescribedBy(object).or(object::classDef).orElse(null);
     if (type != null && !type.equals(focus)) {
       focus = type;
+      stale |= scope.getValue() == Scope.AROUND;
       graph.highlight(type.id());
     }
   }

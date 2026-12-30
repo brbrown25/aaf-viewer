@@ -29,6 +29,7 @@ final class ConnectionsView extends BorderPane {
   ConnectionsView(Consumer<AafObject> onSelect) {
     this.onSelect = onSelect;
     graph.canvas().setId("connections-canvas");
+    graph.setOnArranged(this::mark);
     whole.setId("connections-whole");
     whole.setTooltip(
         new Tooltip("Show every mob in the file, not only those that this one leads to"));
@@ -106,7 +107,11 @@ final class ConnectionsView extends BorderPane {
       return;
     }
     highlighted = object;
-    AafObject visible = object;
+    mark();
+  }
+
+  private void mark() {
+    AafObject visible = highlighted;
     while (visible != null && !isShown(visible)) {
       visible = visible.parent();
     }

@@ -58,6 +58,7 @@ final class GraphView extends Pane {
   private boolean dragged;
   private boolean fitted;
   private int layouts;
+  private Runnable onArranged = () -> {};
 
   /**
    * Makes an empty diagram.
@@ -91,6 +92,11 @@ final class GraphView extends Pane {
   void setPalette(Palette palette) {
     this.palette = palette;
     draw();
+  }
+
+  /** Sets what to do when there are new boxes, before they are drawn. */
+  void setOnArranged(Runnable action) {
+    onArranged = action;
   }
 
   GraphLayout currentLayout() {
@@ -163,8 +169,10 @@ final class GraphView extends Pane {
       left += after.area().getMinX() - before.area().getMinX();
       top += after.area().getMinY() - before.area().getMinY();
       fitted = false;
+      onArranged.run();
       draw();
     } else {
+      onArranged.run();
       start();
     }
   }

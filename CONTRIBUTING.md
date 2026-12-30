@@ -41,3 +41,8 @@ make docs         # strict build, the same check CI runs
 - A pull request needs a passing `ci-ok` check and one approving review.
 
 By contributing, you agree that your contributions are licensed under the [Apache License 2.0](LICENSE).
+
+## Releases (maintainers)
+
+- **Alpha:** on the [Alpha release](https://github.com/brbrown25/aaf-viewer/actions/workflows/alpha.yml) page, click **Run workflow**, or run `gh workflow run alpha.yml`. It tags what is on `main` as the next alpha, builds every installer and publishes a pre-release. If a build fails, use **Re-run failed jobs** on that run.
+- **Full release:** merge the release pull request that release-please keeps open.

@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the installers and attaches them to a GitHub release. release-please.yml calls this after it
-# creates a release. Pushing an alpha tag by hand runs it too, and creates a pre-release.
+# creates a release, and alpha.yml to create a pre-release. Pushing an alpha tag by hand does the same.
 on:
   push:
     tags:

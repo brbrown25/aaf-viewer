@@ -96,6 +96,12 @@ final class MainWindow {
         .add(Objects.requireNonNull(MainWindow.class.getResource("app.css")).toExternalForm());
     scene.addEventHandler(DragEvent.DRAG_OVER, this::dragOver);
     scene.addEventHandler(DragEvent.DRAG_DROPPED, this::dropped);
+    // JavaFX tells the macOS menu bar that Zoom Out has a dash for a key, not a minus, so the menu
+    // never gets it. The others are the keys that people also expect to zoom.
+    shortcut(scene, "Shortcut+Minus", () -> zoom(1 / 1.5));
+    shortcut(scene, "Shortcut+Subtract", () -> zoom(1 / 1.5));
+    shortcut(scene, "Shortcut+Add", () -> zoom(1.5));
+    shortcut(scene, "Shortcut+Shift+Equals", () -> zoom(1.5));
     applyColors(Platform.getPreferences().getColorScheme());
     Platform.getPreferences().colorSchemeProperty().addListener((o, was, is) -> applyColors(is));
 
@@ -142,6 +148,10 @@ final class MainWindow {
     MenuBar bar = new MenuBar(file, view, help);
     bar.setUseSystemMenuBar(true);
     return bar;
+  }
+
+  private static void shortcut(Scene scene, String key, Runnable action) {
+    scene.getAccelerators().put(KeyCombination.valueOf(key), action);
   }
 
   private static MenuItem item(String text, String key, Runnable action) {

@@ -280,6 +280,28 @@ class MainWindowTest {
   }
 
   @Test
+  void theZoomKeysWorkWithoutTheMenu() throws Exception {
+    openRealProject();
+    double fitted = Fx.get(() -> placedWidth());
+    for (KeyCode[] pair :
+        new KeyCode[][] {{KeyCode.EQUALS, KeyCode.MINUS}, {KeyCode.ADD, KeyCode.SUBTRACT}}) {
+      pressShortcut(pair[0], pair[0] == KeyCode.EQUALS);
+      assertEquals(fitted * 1.5, Fx.get(() -> placedWidth()), 0.01);
+      pressShortcut(pair[1], false);
+      assertEquals(fitted, Fx.get(() -> placedWidth()), 0.01);
+    }
+  }
+
+  /** Presses a key with Command on a Mac, and with Control elsewhere. */
+  private void pressShortcut(KeyCode code, boolean shift) throws Exception {
+    boolean mac = System.getProperty("os.name").startsWith("Mac");
+    Fx.run(() ->
+        view()
+            .lookup("#timeline-canvas")
+            .fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, !mac, false, mac)));
+  }
+
+  @Test
   void aSourceThatIsNotInTheFileIsExplained() throws Exception {
     openRealProject();
     showDiagram(1, connections());

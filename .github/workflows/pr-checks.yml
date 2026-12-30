@@ -108,8 +108,10 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # Not a list of bad results: GitHub also has others, such as "abandoned" for a job
+          # that never got a machine.
           bad=$(printf '%s\n' "$RESULTS" | jq -r '[to_entries[]
-            | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+            | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')
           if [ -n "$bad" ]; then
             echo "::error title=Required checks failed::$bad"
             exit 1

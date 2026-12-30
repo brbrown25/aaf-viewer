@@ -1,0 +1,71 @@
+name: Alpha release
+
+# Publishes what is on main as the next alpha. To start it, use the Run workflow button on the
+# Actions page, or run: gh workflow run alpha.yml
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the alpha is for, such as 0.2.0. Leave empty for the next release.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alpha-release
+
+jobs:
+  tag:
+    name: Create the tag
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag this commit
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          existing=$(git tag --points-at "$GITHUB_SHA" --list 'v*')
+          if [ -n "$existing" ]; then
+            echo "::error::This commit is already tagged as $existing. If its build failed, re-run that build."
+            exit 1
+          fi
+          if [ -z "$VERSION" ]; then
+            # The title of release-please's pull request ends with the next version.
+            VERSION=$(gh pr list --base main --label "autorelease: pending" --json title \
+              --jq '.[0].title // "" | split(" ") | last // ""')
+          fi
+          if [ -z "$VERSION" ]; then
+            echo "::error::There is no open release pull request to take the version from. Enter a version."
+            exit 1
+          fi
+          tag=$(git tag | scripts/next-alpha.sh "$VERSION")
+          # A tag made with this token does not start release.yml, so the next job does.
+          gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --silent
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Building [$tag]($GITHUB_SERVER_URL/$GH_REPO/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
+
+  installers:
+    name: Installers
+    needs: tag
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}

@@ -11,6 +11,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
+import javafx.scene.Node;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.stage.Stage;
@@ -91,10 +92,14 @@ final class Fx {
 
   /** Saves what the window looks like, to look at after the tests. */
   static void screenshot(Stage stage, String name) throws Exception {
-    // A selection has another colour in a window that is not in front.
-    run(stage::requestFocus);
+    // Which control has the focus depends on timing, and shows. So none has it in the image.
+    Node focused = get(() -> stage.getScene().getFocusOwner());
+    run(() -> stage.getScene().getRoot().requestFocus());
     settle(stage);
     WritableImage image = get(() -> stage.getScene().snapshot(null));
+    if (focused != null) {
+      run(focused::requestFocus);
+    }
     save(image, Path.of(System.getProperty("aaf.screenshots")), name + ".png");
   }
 

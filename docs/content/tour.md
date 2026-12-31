@@ -43,6 +43,19 @@ Hold the pointer over a block to read the values at that moment. Click a line or
 
 Applications store levels in different ways, and some leave them out. The app draws only what it knows the meaning of. When a file gives the length of a fade but a shape that the app does not know, the slope is straight and the hint says so.
 
+## Hear the sound
+
+![Waveforms on the clips, and a line that shows what is playing](images/waveforms.png)
+
+An AAF file can include its sound, or only say where the sound is. When the sound is included, its clips show a **waveform**. Select a clip and click **Play**, or press ++p++, to hear just the part that the clip uses. **Waveforms** in the tool bar hides the shapes.
+
+The panel on the right says which kind of sound a clip has:
+
+- **Included sound** is inside the AAF file. The app plays uncompressed WAV, AIFF and plain samples. For other kinds it says why it cannot play them.
+- **Linked sound** is in another file. The app says so, and never opens that file.
+
+In many files a clip is inside an effect, such as a pan. Open the effect to see its waveform. The app plays the sound as it was recorded, without the volume, pan and fades of the sequence. It cannot read a single piece of media over 2 GB.
+
 ## Open a block
 
 Click the arrow on a block, or double-click it, to see what it is made of. If the block is too narrow to read, the view zooms in.
@@ -62,6 +75,7 @@ An **effect** opens into the pieces it works on. A **stack of layers** opens int
 | Move around a diagram | Drag, or scroll | Arrow keys |
 | Move between blocks | Click | Arrow keys |
 | Open or close a block | Arrow or double-click | ++enter++ |
+| Play or stop a clip | **Play** | ++p++ |
 | Fold or open a track | Arrow next to its name | ++shift+left++ and ++shift+right++ |
 | Move between tracks | Click the name | ++shift+up++ and ++shift+down++ |
 | Switch views | Tabs | ++ctrl+1++ to ++ctrl+5++ |

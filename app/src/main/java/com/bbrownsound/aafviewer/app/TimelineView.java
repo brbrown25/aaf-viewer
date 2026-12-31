@@ -2,6 +2,7 @@ package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.app.TimelineLayout.Placed;
 import com.bbrownsound.aafviewer.core.AafObject;
+import com.bbrownsound.aafviewer.core.audio.Sounds;
 import com.bbrownsound.aafviewer.core.timeline.Block;
 import com.bbrownsound.aafviewer.core.timeline.Clock;
 import com.bbrownsound.aafviewer.core.timeline.Lane;
@@ -37,6 +38,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Line;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
@@ -103,8 +105,27 @@ final class TimelineView extends BorderPane {
   private boolean following;
   private Map<Block, Mark> marks = Map.of();
 
+  /** The sound of the clips, or null when this view has none. */
+  private final SoundLayer sound;
+
+  private final Line playhead = new Line();
+
+  /** Makes a view without sound. */
   TimelineView(Consumer<AafObject> onSelect) {
+    this(onSelect, null);
+  }
+
+  /**
+   * Makes an empty view.
+   *
+   * @param output plays the sound of clips, or null to leave sound out
+   */
+  TimelineView(Consumer<AafObject> onSelect, SoundOutput output) {
     this.onSelect = onSelect;
+    sound =
+        output == null
+            ? null
+            : new SoundLayer(output, this::draw, this::placePlayhead, status::setText);
     getStyleClass().add("timeline");
     levels.setId("levels");
     levels.setSelected(true);
@@ -133,23 +154,37 @@ final class TimelineView extends BorderPane {
   }
 
   private ToolBar toolBar() {
-    return new ToolBar(
-        Buttons.make("−", "Zoom out", () -> zoom(1 / 1.5)),
-        Buttons.make("+", "Zoom in", () -> zoom(1.5)),
-        Buttons.make("Fit", "Show the whole timeline", this::fit),
-        Buttons.make(
-            "Zoom to block", "Fill the view with the selected block", this::zoomToSelected),
-        new Separator(),
-        Buttons.make("Expand", "Show what the selected block is made of", () -> expand(selected)),
-        Buttons.make("Collapse all", "Hide all details", this::collapseAll),
-        foldTracks,
-        new Separator(),
-        levels);
+    ToolBar bar =
+        new ToolBar(
+            Buttons.make("−", "Zoom out", () -> zoom(1 / 1.5)),
+            Buttons.make("+", "Zoom in", () -> zoom(1.5)),
+            Buttons.make("Fit", "Show the whole timeline", this::fit),
+            Buttons.make(
+                "Zoom to block", "Fill the view with the selected block", this::zoomToSelected),
+            new Separator(),
+            Buttons.make(
+                "Expand", "Show what the selected block is made of", () -> expand(selected)),
+            Buttons.make("Collapse all", "Hide all details", this::collapseAll),
+            foldTracks,
+            new Separator(),
+            levels);
+    if (sound != null) {
+      bar.getItems().addAll(sound.waveformsButton(), new Separator(), sound.playButton());
+    }
+    return bar;
   }
 
   private GridPane content() {
     GridPane grid = new GridPane();
     viewport.setMinSize(0, 0);
+    playhead.setId("playhead");
+    playhead.setStartY(RULER);
+    playhead.setStrokeWidth(2);
+    playhead.setMouseTransparent(true);
+    playhead.setManaged(false);
+    playhead.setVisible(false);
+    playhead.endYProperty().bind(viewport.heightProperty());
+    viewport.getChildren().add(playhead);
     down.setOrientation(Orientation.VERTICAL);
     grid.add(viewport, 0, 0);
     grid.add(down, 1, 0);
@@ -170,10 +205,31 @@ final class TimelineView extends BorderPane {
     return grid;
   }
 
+  /** Uses the sounds of a file, or stops and forgets all of them. */
+  void useSounds(Sounds sounds) {
+    if (sound != null) {
+      sound.use(sounds);
+    }
+  }
+
+  /** Puts the line at what is heard now. */
+  private void placePlayhead() {
+    double at = sound == null || layout == null ? Double.NaN : sound.playhead();
+    double x = Double.isNaN(at) ? -1 : layout.x(at) - across.getValue() + HEADER;
+    playhead.setVisible(x >= HEADER && x <= canvas.getWidth());
+    playhead.setStartX(x);
+    playhead.setEndX(x);
+    playhead.setStroke(palette.selection());
+  }
+
   /** Shows a timeline from the start, with stacked layers already open. */
   void show(Timeline newTimeline) {
     if (newTimeline == timeline) {
       return;
+    }
+    if (sound != null) {
+      // While there is still something to draw, because this takes the playhead away.
+      sound.stop();
     }
     timeline = newTimeline;
     selected = null;
@@ -186,6 +242,7 @@ final class TimelineView extends BorderPane {
       expanded.clear();
       highlighted = null;
       marks = Map.of();
+      useSounds(null);
       draw();
       return;
     }
@@ -725,6 +782,11 @@ final class TimelineView extends BorderPane {
       }
       case PLUS, EQUALS, ADD -> zoom(1.5);
       case MINUS, SUBTRACT -> zoom(1 / 1.5);
+      case P -> {
+        if (sound != null) {
+          sound.playOrStop();
+        }
+      }
       default -> {
         return;
       }
@@ -820,6 +882,11 @@ final class TimelineView extends BorderPane {
   // Drawing
 
   private void draw() {
+    if (sound != null) {
+      Placed placed = selected == null || layout == null ? null : layout.find(selected);
+      sound.update(placed == null ? null : selected, placed == null ? null : placed.track());
+      placePlayhead();
+    }
     GraphicsContext g = canvas.getGraphicsContext2D();
     double width = canvas.getWidth();
     double height = canvas.getHeight();
@@ -932,8 +999,10 @@ final class TimelineView extends BorderPane {
         g.fillRect(from, p.y(), Math.max(1, width - 1), TimelineLayout.BAR);
       }
     }
-    // Waveforms go here, so that the levels are drawn over them.
+    boolean busy = sound != null && sound.draw(g, palette, layout, p, from, from + width);
+    // The levels are drawn over the waveform.
     if (showsLevels(p)) {
+      busy = true;
       Levels.draw(g, palette, layout, p, from, from + width, highlighted);
     }
     Mark mark = marks.get(block);
@@ -952,11 +1021,11 @@ final class TimelineView extends BorderPane {
     g.setFont(LABEL);
     double room = Math.min(p.right(), left + viewWidth()) - x - 4;
     String text = block.detail().isEmpty() ? block.label() : block.label() + "  " + block.detail();
-    if (showsLevels(p)) {
+    if (busy) {
       if (block.kind() == Block.Kind.TRANSITION && p.width() < ROOM_FOR_LEVELS) {
         return;
       }
-      // The name stays readable on a patch over the lines.
+      // The name stays readable on a patch over the lines and the waveform.
       double named = Math.min(room, textWidth(g, text));
       if (named >= 10) {
         g.setFill(palette.fill(block, p.track()).deriveColor(0, 1, 1, 0.8));

@@ -41,6 +41,9 @@ import javafx.stage.Stage;
 final class MainWindow {
 
   private static final String SITE = "https://brbrown25.github.io/aaf-viewer/";
+  private static final String DARK = "dark";
+  private static final String STYLES =
+      Objects.requireNonNull(MainWindow.class.getResource("app.css")).toExternalForm();
   private static final String SAMPLE_TITLE = "Sample project";
 
   private final Stage stage;
@@ -91,9 +94,7 @@ final class MainWindow {
     center.getChildren().setAll(welcome());
 
     Scene scene = new Scene(root, 1280, 800);
-    scene
-        .getStylesheets()
-        .add(Objects.requireNonNull(MainWindow.class.getResource("app.css")).toExternalForm());
+    scene.getStylesheets().add(STYLES);
     scene.addEventHandler(DragEvent.DRAG_OVER, this::dragOver);
     scene.addEventHandler(DragEvent.DRAG_DROPPED, this::dropped);
     // JavaFX tells the macOS menu bar that Zoom Out has a dash for a key, not a minus, so the menu
@@ -184,9 +185,9 @@ final class MainWindow {
 
   void applyColors(ColorScheme scheme) {
     boolean dark = scheme == ColorScheme.DARK;
-    root.getStyleClass().remove("dark");
+    root.getStyleClass().remove(DARK);
     if (dark) {
-      root.getStyleClass().add("dark");
+      root.getStyleClass().add(DARK);
     }
     Palette palette = dark ? Palette.DARK : Palette.LIGHT;
     timelineView.setPalette(palette);
@@ -253,10 +254,20 @@ final class MainWindow {
     Thread.ofVirtual().name("open-file").start(task);
   }
 
-  private void fail(String title, Throwable error) {
-    Alert alert = new Alert(Alert.AlertType.ERROR);
+  /** Makes a message box in the colours of the window, which it does not take on by itself. */
+  private Alert alert(Alert.AlertType type, String title) {
+    Alert alert = new Alert(type);
     alert.initOwner(stage);
-    alert.setTitle("AAF Viewer");
+    alert.setTitle(title);
+    alert.getDialogPane().getStylesheets().add(STYLES);
+    if (root.getStyleClass().contains(DARK)) {
+      alert.getDialogPane().getStyleClass().add(DARK);
+    }
+    return alert;
+  }
+
+  private void fail(String title, Throwable error) {
+    Alert alert = alert(Alert.AlertType.ERROR, "AAF Viewer");
     alert.setHeaderText("Could not open " + title);
     alert.setContentText(
         error instanceof OutOfMemoryError
@@ -437,9 +448,7 @@ final class MainWindow {
     String version =
         Objects.requireNonNullElse(
             MainWindow.class.getPackage().getImplementationVersion(), "development version");
-    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-    alert.initOwner(stage);
-    alert.setTitle("About AAF Viewer");
+    Alert alert = alert(Alert.AlertType.INFORMATION, "About AAF Viewer");
     alert.setHeaderText("AAF Viewer " + version);
     alert.setContentText(
         "Shows what is inside an AAF file.\n\nApache License 2.0. The sample project comes from "

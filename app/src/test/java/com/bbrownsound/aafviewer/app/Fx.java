@@ -91,6 +91,8 @@ final class Fx {
 
   /** Saves what the window looks like, to look at after the tests. */
   static void screenshot(Stage stage, String name) throws Exception {
+    // A selection has another colour in a window that is not in front.
+    run(stage::requestFocus);
     settle(stage);
     WritableImage image = get(() -> stage.getScene().snapshot(null));
     save(image, Path.of(System.getProperty("aaf.screenshots")), name + ".png");

@@ -41,5 +41,6 @@ nav:
   - Install: install.md
   - A tour of the app: tour.md
   - Export lists: export-lists.md
+  - Compare two versions: compare.md
   - What is inside an AAF file: inside-an-aaf.md
   - Print a file as text: read-a-file.md

@@ -52,6 +52,8 @@ An **effect** opens into the pieces it works on. A **stack of layers** opens int
 | Move between tracks | Click the name | ++shift+up++ and ++shift+down++ |
 | Switch views | Tabs | ++ctrl+1++ to ++ctrl+4++ |
 
+To see what changed between two versions of a sequence, [compare them](compare.md).
+
 ## The connections
 
 ![The sample project as mobs that refer to each other](images/connections.png)

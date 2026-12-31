@@ -39,6 +39,25 @@ public final class MobIndex {
     return Values.mobId(sourceClip, "SourceID").flatMap(this::find);
   }
 
+  /**
+   * Where a source clip's material comes from, starting with the mob it refers to and ending with
+   * the original recording. Empty when the source is elsewhere or there is none.
+   *
+   * @param rate the edit rate of the track that the clip is on
+   */
+  public List<Source> sourcesOf(AafObject sourceClip, EditRate rate) {
+    return SourceChain.of(sourceClip, rate, this).stream()
+        .map(s -> new Source(s.mob(), SourceChain.timecodeAt(s.mob(), s.slot(), s.position())))
+        .toList();
+  }
+
+  /**
+   * One step on the way from a clip to its original recording.
+   *
+   * @param timecode where in the source the clip starts, or null when it has no timecode
+   */
+  public record Source(AafObject mob, Timecode timecode) {}
+
   /** The track a source clip refers to, or empty when the mob or the track is not in this file. */
   public Optional<AafObject> sourceSlotOf(AafObject sourceClip) {
     return sourceOf(sourceClip)

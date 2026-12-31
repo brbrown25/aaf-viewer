@@ -15,14 +15,16 @@ import java.util.Optional;
 final class Document implements AutoCloseable {
 
   private final AafFile file;
+  private final Path path;
   private final String title;
   private final MobIndex mobs;
   private final Optional<AafObject> main;
   private final Connections connections;
   private final Map<AafObject, Timeline> timelines = new HashMap<>();
 
-  private Document(AafFile file, String title) {
+  private Document(AafFile file, Path path, String title) {
     this.file = file;
+    this.path = path;
     this.title = title;
     mobs = new MobIndex(file);
     main = mobs.main();
@@ -32,7 +34,7 @@ final class Document implements AutoCloseable {
   static Document open(Path path, String title) throws IOException {
     AafFile file = AafFile.open(path);
     try {
-      return new Document(file, title);
+      return new Document(file, path, title);
     } catch (RuntimeException e) {
       file.close();
       throw e;
@@ -41,6 +43,11 @@ final class Document implements AutoCloseable {
 
   AafFile file() {
     return file;
+  }
+
+  /** Where the file is. */
+  Path path() {
+    return path;
   }
 
   String title() {

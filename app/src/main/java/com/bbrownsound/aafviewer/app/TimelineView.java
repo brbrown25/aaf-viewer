@@ -3,6 +3,7 @@ package com.bbrownsound.aafviewer.app;
 import com.bbrownsound.aafviewer.app.TimelineLayout.Placed;
 import com.bbrownsound.aafviewer.core.AafObject;
 import com.bbrownsound.aafviewer.core.timeline.Block;
+import com.bbrownsound.aafviewer.core.timeline.Clock;
 import com.bbrownsound.aafviewer.core.timeline.Lane;
 import com.bbrownsound.aafviewer.core.timeline.Timeline;
 import com.bbrownsound.aafviewer.core.timeline.Track;

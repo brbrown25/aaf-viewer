@@ -39,6 +39,8 @@ public final class Block {
   private long visibleStart;
   private long visibleEnd;
   private List<Lane> lanes;
+  private Supplier<List<Curve>> curveSource = List::of;
+  private List<Curve> curves;
 
   Block(
       Kind kind,
@@ -58,6 +60,11 @@ public final class Block {
     expandable = laneSource != null;
     visibleStart = start;
     visibleEnd = start + length;
+  }
+
+  Block withCurves(Supplier<List<Curve>> source) {
+    curveSource = source;
+    return this;
   }
 
   void hideBefore(long position) {
@@ -115,6 +122,14 @@ public final class Block {
       lanes = expandable ? List.copyOf(laneSource.get()) : List.of();
     }
     return lanes;
+  }
+
+  /** The volume, pan and fades of the block, worked out the first time they are asked for. */
+  public List<Curve> curves() {
+    if (curves == null) {
+      curves = curveSource.get();
+    }
+    return curves;
   }
 
   @Override

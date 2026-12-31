@@ -2,6 +2,7 @@ package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.core.graph.Graph;
 import com.bbrownsound.aafviewer.core.timeline.Block;
+import com.bbrownsound.aafviewer.core.timeline.Curve;
 import com.bbrownsound.aafviewer.core.timeline.Track;
 import javafx.scene.paint.Color;
 
@@ -73,6 +74,11 @@ record Palette(
       case LAYER_REFERENCE, TIMECODE, OTHER -> neutral;
       case GAP -> Color.TRANSPARENT;
     };
+  }
+
+  /** The colour of a line over a block. Pan is dashed as well, so colour is not the only sign. */
+  Color level(Curve.Kind kind) {
+    return kind == Curve.Kind.PAN ? selection.interpolate(blockText, 0.45) : blockText;
   }
 
   /** The colour of a box in a diagram. */

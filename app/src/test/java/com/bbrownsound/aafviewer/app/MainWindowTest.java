@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javafx.application.ColorScheme;
 import javafx.event.EventType;
 import javafx.geometry.Point2D;
@@ -609,6 +610,40 @@ class MainWindowTest {
         pane.getScene().getWindow().hide();
       });
     }
+  }
+
+  @Test
+  void listsTheShortcutsInOneWindow() throws Exception {
+    choose("Keyboard Shortcuts");
+    choose("Keyboard Shortcuts");
+    List<Stage> open =
+        Fx.get(() ->
+            Stage.getWindows().stream()
+                .map(Stage.class::cast)
+                .filter(s -> "Keyboard Shortcuts".equals(s.getTitle()))
+                .toList());
+    assertEquals(1, open.size());
+    Fx.screenshot(open.getFirst(), "shortcuts");
+    Fx.run(() -> {
+      Set<String> shown =
+          open.getFirst().getScene().getRoot().lookupAll("#shortcuts .label").stream()
+              .map(n -> ((Label) n).getText())
+              .collect(Collectors.toSet());
+      assertTrue(shown.containsAll(List.of("P", "Play or stop the selected clip", "Quit")));
+      ((MenuBar) stage.getScene().getRoot().lookup(".menu-bar"))
+          .getMenus().stream()
+              .flatMap(m -> m.getItems().stream())
+              .filter(i -> i.getAccelerator() != null)
+              .forEach(i ->
+                  assertTrue(shown.contains(i.getAccelerator().getDisplayText()), i.getText()));
+      open.getFirst().hide();
+    });
+    choose("Keyboard Shortcuts");
+    Fx.run(() ->
+        Stage.getWindows().stream()
+            .filter(w -> w != stage)
+            .toList()
+            .forEach(javafx.stage.Window::hide));
   }
 
   private static double brightnessOfText(DialogPane pane) {

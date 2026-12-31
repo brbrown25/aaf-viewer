@@ -24,10 +24,13 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.shape.Line;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -199,11 +202,54 @@ class SoundTest {
   }
 
   @Test
-  void spaceStillOpensAClip() throws Exception {
+  void spaceOpensAClipAndDoesNotPlayIt() throws Exception {
     Placed clip = selectClip(0);
     key(KeyCode.SPACE);
     assertTrue(Fx.get(() -> view().currentLayout().find(clip.block()).detailsHeight() > 0));
     assertEquals(0, output.opened.get());
+  }
+
+  @Test
+  void playsWithTheFocusOutsideTheTimelineButNotInAnotherTab() throws Exception {
+    selectClip(0);
+    Button play = play();
+    TabPane tabs = (TabPane) node(".tab-pane");
+    Fx.run(() -> tabs.getSelectionModel().select(2));
+    Fx.run(() -> node("#metadata-search").fireEvent(pressed(KeyCode.P)));
+    assertEquals("Play", play.getText());
+    Fx.run(() -> tabs.getSelectionModel().select(0));
+    Fx.run(() -> node("#inspector-open").fireEvent(pressed(KeyCode.P)));
+    assertEquals("Stop", play.getText());
+  }
+
+  @Test
+  void aClickInTheToolBarLeavesTheKeysToTheTimeline() throws Exception {
+    selectClip(0);
+    Fx.run(() -> {
+      node("#waveforms").requestFocus();
+      node("#waveforms")
+          .fireEvent(
+              new MouseEvent(
+                  MouseEvent.MOUSE_CLICKED,
+                  1,
+                  1,
+                  1,
+                  1,
+                  MouseButton.PRIMARY,
+                  1,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  false,
+                  true,
+                  null));
+    });
+    assertEquals(canvas(), Fx.get(() -> stage.getScene().getFocusOwner()));
   }
 
   @Test
@@ -321,10 +367,11 @@ class SoundTest {
   }
 
   private void key(KeyCode code) throws Exception {
-    Fx.run(() ->
-        canvas()
-            .fireEvent(
-                new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false)));
+    Fx.run(() -> canvas().fireEvent(pressed(code)));
+  }
+
+  private static KeyEvent pressed(KeyCode code) {
+    return new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false);
   }
 
   private TimelineView view() {

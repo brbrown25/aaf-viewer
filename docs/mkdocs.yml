@@ -40,5 +40,6 @@ nav:
   - Home: index.md
   - Install: install.md
   - A tour of the app: tour.md
+  - Export lists: export-lists.md
   - What is inside an AAF file: inside-an-aaf.md
   - Print a file as text: read-a-file.md

@@ -13,11 +13,15 @@ import java.util.Objects;
 import javafx.application.ColorScheme;
 import javafx.application.HostServices;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.concurrent.Task;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
@@ -64,6 +68,11 @@ final class MainWindow {
   private final StackPane center = new StackPane();
   private final SplitPane panes = new SplitPane();
   private final MenuItem close = item("Close File", "Shortcut+W", this::closeDocument);
+  private final MenuItem export = item("Export Lists…", "Shortcut+E", this::chooseExport);
+
+  /** The preferences outlive the window, so they get only a weak hold on this. */
+  private final ChangeListener<ColorScheme> colorListener = (o, was, is) -> applyColors(is);
+
   private Document document;
   private AafObject selected;
   private AafObject shown;
@@ -104,7 +113,9 @@ final class MainWindow {
     shortcut(scene, "Shortcut+Add", () -> zoom(1.5));
     shortcut(scene, "Shortcut+Shift+Equals", () -> zoom(1.5));
     applyColors(Platform.getPreferences().getColorScheme());
-    Platform.getPreferences().colorSchemeProperty().addListener((o, was, is) -> applyColors(is));
+    Platform.getPreferences()
+        .colorSchemeProperty()
+        .addListener(new WeakChangeListener<>(colorListener));
 
     stage.setScene(scene);
     stage.setTitle("AAF Viewer");
@@ -119,6 +130,7 @@ final class MainWindow {
 
   private MenuBar menuBar() {
     close.setDisable(true);
+    export.setDisable(true);
     Menu file =
         new Menu(
             "File",
@@ -126,6 +138,7 @@ final class MainWindow {
             item("Open…", "Shortcut+O", this::chooseFile),
             item("Open Sample Project", null, this::openSample),
             new SeparatorMenuItem(),
+            export,
             close,
             item("Quit", "Shortcut+Q", Platform::exit));
     Menu view =
@@ -223,7 +236,7 @@ final class MainWindow {
       Files.copy(in, copy, StandardCopyOption.REPLACE_EXISTING);
       open(copy, SAMPLE_TITLE);
     } catch (IOException e) {
-      fail(SAMPLE_TITLE, e);
+      fail("Could not open " + SAMPLE_TITLE, e);
     }
   }
 
@@ -247,7 +260,7 @@ final class MainWindow {
     task.setOnFailed(e -> {
       if (load == loads) {
         center.getChildren().setAll(document == null ? welcome() : panes);
-        fail(title, task.getException());
+        fail("Could not open " + title, task.getException());
       }
     });
     center.getChildren().setAll(new ProgressIndicator());
@@ -257,18 +270,53 @@ final class MainWindow {
   /** Makes a message box in the colours of the window, which it does not take on by itself. */
   private Alert alert(Alert.AlertType type, String title) {
     Alert alert = new Alert(type);
-    alert.initOwner(stage);
-    alert.setTitle(title);
-    alert.getDialogPane().getStylesheets().add(STYLES);
-    if (root.getStyleClass().contains(DARK)) {
-      alert.getDialogPane().getStyleClass().add(DARK);
-    }
+    prepare(alert, title);
     return alert;
   }
 
-  private void fail(String title, Throwable error) {
+  private void prepare(Dialog<?> dialog, String title) {
+    dialog.initOwner(stage);
+    dialog.setTitle(title);
+    dialog.getDialogPane().getStylesheets().add(STYLES);
+    if (root.getStyleClass().contains(DARK)) {
+      dialog.getDialogPane().getStyleClass().add(DARK);
+    }
+  }
+
+  // Exporting
+
+  private void chooseExport() {
+    ChoiceDialog<ListExport> dialog = new ChoiceDialog<>(ListExport.CLIPS, ListExport.values());
+    prepare(dialog, "Export Lists");
+    dialog.setHeaderText("Export lists from " + document.name(shown));
+    dialog.setContentText("What to export:");
+    dialog.showAndWait().ifPresent(this::chooseExportFile);
+  }
+
+  private void chooseExportFile(ListExport choice) {
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle("Export " + choice);
+    chooser.setInitialFileName(choice.fileName(document.name(shown)));
+    chooser
+        .getExtensionFilters()
+        .add(new FileChooser.ExtensionFilter(choice.toString(), "*." + choice.extension()));
+    File file = chooser.showSaveDialog(stage);
+    if (file != null) {
+      export(choice, file.toPath());
+    }
+  }
+
+  void export(ListExport choice, Path target) {
+    try {
+      choice.write(document, shown, target);
+    } catch (IOException e) {
+      fail("Could not export to " + target.getFileName(), e);
+    }
+  }
+
+  private void fail(String header, Throwable error) {
     Alert alert = alert(Alert.AlertType.ERROR, "AAF Viewer");
-    alert.setHeaderText("Could not open " + title);
+    alert.setHeaderText(header);
     alert.setContentText(
         error instanceof OutOfMemoryError
             ? "The file is too large for the memory this app may use."
@@ -318,6 +366,7 @@ final class MainWindow {
     mobList.setRoot(null);
     problems.setVisible(false);
     close.setDisable(true);
+    export.setDisable(true);
     if (document != null) {
       closeQuietly(document);
       document = null;
@@ -402,6 +451,7 @@ final class MainWindow {
 
   private void setMob(AafObject mob) {
     shown = mob;
+    export.setDisable(false);
     selected = null;
     timelineView.show(document.timeline(mob));
     mobList.reveal(mob);

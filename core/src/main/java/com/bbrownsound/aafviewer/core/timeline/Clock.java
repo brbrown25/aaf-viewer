@@ -1,17 +1,12 @@
-package com.bbrownsound.aafviewer.app;
-
-import com.bbrownsound.aafviewer.core.timeline.EditRate;
-import com.bbrownsound.aafviewer.core.timeline.Timecode;
-import com.bbrownsound.aafviewer.core.timeline.Timeline;
-import com.bbrownsound.aafviewer.core.timeline.Track;
+package com.bbrownsound.aafviewer.core.timeline;
 
 /** Writes times as the sequence's own timecode, or as hours, minutes and seconds without one. */
-final class Clock {
+public final class Clock {
 
   private final Timecode start;
   private final EditRate rate;
 
-  Clock(Timeline timeline) {
+  public Clock(Timeline timeline) {
     start = timeline.startTimecode();
     rate =
         timeline.tracks().stream()
@@ -21,13 +16,23 @@ final class Clock {
             .orElse(null);
   }
 
-  String at(double seconds) {
+  /** The time that a timeline shows at a moment. */
+  public String at(double seconds) {
     return start == null || rate == null
         ? plain(seconds)
         : start.plus(rate.units(seconds)).toString();
   }
 
-  static String plain(double seconds) {
+  /**
+   * How long it is between two moments, in the frames that lie between the times shown for them.
+   */
+  public String between(double from, double to) {
+    return start == null || rate == null
+        ? plain(to - from)
+        : new Timecode(rate.units(to) - rate.units(from), start.fps(), start.drop()).toString();
+  }
+
+  private static String plain(double seconds) {
     long hundredths = Math.round(Math.abs(seconds) * 100);
     return "%s%d:%02d:%02d.%02d"
         .formatted(

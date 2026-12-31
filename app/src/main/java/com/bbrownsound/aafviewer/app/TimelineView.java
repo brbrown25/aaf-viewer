@@ -25,6 +25,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.Separator;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyEvent;
@@ -55,6 +56,10 @@ final class TimelineView extends BorderPane {
   private static final double READABLE = 320;
 
   private static final double MAX_SCALE = 5000;
+
+  /** Narrower transitions show either their name or their fades. */
+  private static final double ROOM_FOR_LEVELS = 160;
+
   private static final double[] TICKS = {
     0.04, 0.2, 0.4, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18000, 36000
   };
@@ -73,6 +78,7 @@ final class TimelineView extends BorderPane {
   private final Map<Timeline, Folds> foldsByTimeline = new IdentityHashMap<>();
   private final Button foldTracks =
       Buttons.make("Collapse tracks", "Fold or unfold every track", this::foldOrUnfoldAll);
+  private final ToggleButton levels = new ToggleButton("Levels");
   private final Map<String, Double> textWidths = new HashMap<>();
   private Palette palette = Palette.LIGHT;
   private Timeline timeline;
@@ -100,6 +106,11 @@ final class TimelineView extends BorderPane {
   TimelineView(Consumer<AafObject> onSelect) {
     this.onSelect = onSelect;
     getStyleClass().add("timeline");
+    levels.setId("levels");
+    levels.setSelected(true);
+    levels.setTooltip(new Tooltip("Show volume, pan and fades on the blocks"));
+    levels.setAccessibleText("Show volume, pan and fades on the blocks");
+    levels.setOnAction(e -> draw());
     setTop(toolBar());
     setCenter(content());
     status.getStyleClass().add("status");
@@ -131,7 +142,9 @@ final class TimelineView extends BorderPane {
         new Separator(),
         Buttons.make("Expand", "Show what the selected block is made of", () -> expand(selected)),
         Buttons.make("Collapse all", "Hide all details", this::collapseAll),
-        foldTracks);
+        foldTracks,
+        new Separator(),
+        levels);
   }
 
   private GridPane content() {
@@ -201,7 +214,7 @@ final class TimelineView extends BorderPane {
    */
   void highlight(AafObject object) {
     highlighted = object;
-    if (selected != null && selected.object() != object) {
+    if (selected != null && selected.object() != object && !Levels.holds(selected, object)) {
       selected = null;
       status.setText("");
     }
@@ -499,7 +512,32 @@ final class TimelineView extends BorderPane {
     boolean onArrow = hasArrow(placed) && inBar < ARROW;
     if (onArrow && event.getClickCount() == 1 || !onArrow && event.getClickCount() == 2) {
       toggle(placed.block());
+    } else if (!onArrow && event.getClickCount() == 1) {
+      selectLevel(placed, levelUnder(event, placed));
     }
+  }
+
+  private Levels.Hit levelUnder(MouseEvent event, Placed placed) {
+    return levels.isSelected()
+        ? Levels.at(
+            layout,
+            placed,
+            event.getX() - HEADER + across.getValue(),
+            event.getY() - RULER + down.getValue())
+        : null;
+  }
+
+  /** Selects the point or line that was clicked on a block, which stays selected as well. */
+  private void selectLevel(Placed placed, Levels.Hit hit) {
+    if (hit == null) {
+      return;
+    }
+    String description = hit.text() + "  |  " + describe(placed);
+    status.setText(description);
+    canvas.setAccessibleText(description);
+    onSelect.accept(hit.object());
+    highlighted = hit.object();
+    draw();
   }
 
   private TimelineLayout.Row rowUnder(MouseEvent event) {
@@ -514,6 +552,11 @@ final class TimelineView extends BorderPane {
     String hint = "Click a block to see what it is. Double-click to expand it.";
     if (placed != null) {
       hint = describe(placed);
+      String values =
+          levels.isSelected()
+              ? Levels.describe(layout, placed, event.getX() - HEADER + across.getValue())
+              : "";
+      hint = values.isEmpty() ? hint : hint + "\n" + values;
     } else if (row != null && (row.folded() || event.getX() < HEADER)) {
       hint = describe(row);
     }
@@ -879,7 +922,7 @@ final class TimelineView extends BorderPane {
         g.fillRect(p.x(), p.y() + 6, p.width(), TimelineLayout.BAR - 12);
         g.setStroke(palette.blockText());
         g.setLineWidth(1);
-        if (p.width() > 6) {
+        if (p.width() > 6 && !showsLevels(p)) {
           g.strokeLine(p.x(), p.y() + TimelineLayout.BAR - 6, p.right(), p.y() + 6);
         }
       }
@@ -888,6 +931,10 @@ final class TimelineView extends BorderPane {
         g.setFill(palette.fill(block, p.track()));
         g.fillRect(from, p.y(), Math.max(1, width - 1), TimelineLayout.BAR);
       }
+    }
+    // Waveforms go here, so that the levels are drawn over them.
+    if (showsLevels(p)) {
+      Levels.draw(g, palette, layout, p, from, from + width, highlighted);
     }
     Mark mark = marks.get(block);
     if (mark != null) {
@@ -905,7 +952,23 @@ final class TimelineView extends BorderPane {
     g.setFont(LABEL);
     double room = Math.min(p.right(), left + viewWidth()) - x - 4;
     String text = block.detail().isEmpty() ? block.label() : block.label() + "  " + block.detail();
+    if (showsLevels(p)) {
+      if (block.kind() == Block.Kind.TRANSITION && p.width() < ROOM_FOR_LEVELS) {
+        return;
+      }
+      // The name stays readable on a patch over the lines.
+      double named = Math.min(room, textWidth(g, text));
+      if (named >= 10) {
+        g.setFill(palette.fill(block, p.track()).deriveColor(0, 1, 1, 0.8));
+        g.fillRect(x - 2, p.y() + 6, named + 4, TimelineLayout.BAR - 12);
+        g.setFill(palette.blockText());
+      }
+    }
     drawText(g, text, x, p.y() + 18, room);
+  }
+
+  private boolean showsLevels(Placed placed) {
+    return levels.isSelected() && Levels.canShow(placed);
   }
 
   private void outline(GraphicsContext g, double x, double y, double width) {
@@ -1014,7 +1077,7 @@ final class TimelineView extends BorderPane {
     if (room < 10 || text.isEmpty()) {
       return;
     }
-    double width = textWidths.computeIfAbsent(g.getFont().getSize() + text, k -> width(g, text));
+    double width = textWidth(g, text);
     if (width <= room) {
       g.fillText(text, x, y);
       return;
@@ -1023,6 +1086,10 @@ final class TimelineView extends BorderPane {
     if (fits > 0) {
       g.fillText(text.substring(0, fits).stripTrailing() + "…", x, y, room);
     }
+  }
+
+  private double textWidth(GraphicsContext g, String text) {
+    return textWidths.computeIfAbsent(g.getFont().getSize() + text, k -> width(g, text));
   }
 
   private static double width(GraphicsContext g, String text) {

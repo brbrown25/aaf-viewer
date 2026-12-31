@@ -30,7 +30,10 @@ final class BlockBuilder {
     List<Block> blocks = new ArrayList<>();
     long at = start;
     Block transition = null;
-    for (AafObject component : segment.children("Components")) {
+    AafObject before = null;
+    List<AafObject> components = segment.children("Components");
+    for (int i = 0; i < components.size(); i++) {
+      AafObject component = components.get(i);
       if (component.isA("Event")) {
         blocks.add(block(component, start + Values.integer(component, "Position").orElse(0)));
         continue;
@@ -38,7 +41,12 @@ final class BlockBuilder {
       if (component.isA("Transition")) {
         // A transition overlaps the end of what comes before it and the start of what comes after.
         at -= Values.length(component);
-        transition = block(component, at);
+        long from = at;
+        AafObject previous = before;
+        AafObject next = i + 1 < components.size() ? components.get(i + 1) : null;
+        transition =
+            block(component, at)
+                .withCurves(() -> CurveReader.ofTransition(component, previous, next, from));
         long cut = cut(transition);
         blocks.forEach(b -> b.hideAfter(cut));
         blocks.add(transition);
@@ -50,6 +58,7 @@ final class BlockBuilder {
         transition = null;
       }
       blocks.add(block);
+      before = component;
       at += block.length();
     }
     return new Lane(name, List.copyOf(blocks));
@@ -62,19 +71,21 @@ final class BlockBuilder {
 
   private Block block(AafObject segment, long start) {
     if (segment.isA("SourceClip")) {
-      return clip(segment, start);
+      return clip(segment, start)
+          .withCurves(() -> CurveReader.ofClip(segment, start, Values.length(segment)));
     }
     if (segment.isA("Filler")) {
       return make(Kind.GAP, "", "", segment, start, null);
     }
     if (segment.isA("OperationGroup")) {
       return make(
-          Kind.EFFECT,
-          Values.effectName(segment),
-          clipName(segment, NAME_DEPTH),
-          segment,
-          start,
-          effectLanes(segment, start));
+              Kind.EFFECT,
+              Values.effectName(segment),
+              clipName(segment, NAME_DEPTH),
+              segment,
+              start,
+              effectLanes(segment, start))
+          .withCurves(() -> CurveReader.ofEffect(segment, start, Values.length(segment)));
     }
     if (segment.isA("Transition")) {
       AafObject effect = Values.firstChild(segment, "OperationGroup");

@@ -29,6 +29,20 @@ Tracks are grouped by what they carry: markers, picture, sound, timecode and eve
 
 Click the name of a track to see what AAF stores about it.
 
+## See volume, pan and fades
+
+![Pan as a dashed line, and fades as slopes](images/levels.png)
+
+Lines over the blocks show the levels that the file carries. Open an effect to see the fades inside it.
+
+- **Volume** is a solid line. It goes up to +12 dB at the top, and down to silence at the bottom.
+- **Pan** is a dashed line. The top is left, and the bottom is right.
+- **Fades** are slopes on the transitions. Where one clip fades into the next, the slopes cross.
+
+Hold the pointer over a block to read the values at that moment. Click a line or a point to see where the file stores it. **Levels** in the tool bar switches the lines off.
+
+Applications store levels in different ways, and some leave them out. The app draws only what it knows the meaning of. When a file gives the length of a fade but a shape that the app does not know, the slope is straight and the hint says so.
+
 ## Open a block
 
 Click the arrow on a block, or double-click it, to see what it is made of. If the block is too narrow to read, the view zooms in.

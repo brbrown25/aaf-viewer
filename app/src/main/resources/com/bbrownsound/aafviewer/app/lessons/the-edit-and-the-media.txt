@@ -1,0 +1,36 @@
+# The page for teachers in the documentation explains this format.
+title=The edit and the media
+goal=See what the sequence knows about a clip, what is known about its media file, and why the two are kept apart.
+file=sample
+
+step.1=Click the clip KOLL-HD.mp4 on the timeline, and look at its properties on the right.
+step.1.hint=It is on Layer 3 of the picture track.
+step.1.done=select: SourceClip, KOLL-HD.mp4
+step.1.then=A start, a length and the identifier of a source: the edit says little more about this clip than that.
+
+step.2=The length is 640 units, and this track has 24 units in a second. How long is the clip?
+step.2.hint=Divide 640 by 24. The line below the timeline shows the answer as well.
+step.2.choices=24 seconds | Nearly 27 seconds | 64 seconds
+step.2.done=answer: Nearly 27 seconds
+step.2.then=It is 26.67 seconds. AAF counts in units and not in seconds, so that every cut falls exactly on a frame.
+
+step.3=Press "Go to the source" on the right.
+step.3.hint=The button is there while the clip is selected. If it is gone, click the clip again.
+step.3.done=select: Master clip, KOLL-HD.mp4
+step.3.then=This is the master clip, which an editor sees in a bin. It joins one picture file and two sound files that belong together.
+
+step.4=Open "Files, tapes and other sources" in the list on the left, and click KOLL-HD.mp4.PHYS.
+step.4.hint=Click the arrow before "Files, tapes and other sources" first. Several names start the same way, so look for .PHYS.
+step.4.done=select: Media file, KOLL-HD.mp4.PHYS
+step.4.then=This stands for the picture file that Avid made. Next, see how it is described.
+
+step.5=Open the Metadata tab. Below the selected SourceMob, open EssenceDescription and click CDCIDescriptor.
+step.5.hint=Click the arrow before SourceMob, and then the one before EssenceDescription.
+step.5.done=select: CDCIDescriptor
+step.5.then=Its properties say that the picture is 1920 by 1080, with 24 frames a second and 640 frames in all. That is a description of the picture, and not the picture.
+
+step.6=So where are the pictures themselves?
+step.6.hint=The descriptor has a Locator, which says where to look.
+step.6.choices=In the sequence | In the master clip | In a separate file
+step.6.done=answer: In a separate file
+step.6.then=The locator gives the place of an MXF file outside this AAF. Keeping the two apart means that an edit can change, or be sent to someone, without touching the media.

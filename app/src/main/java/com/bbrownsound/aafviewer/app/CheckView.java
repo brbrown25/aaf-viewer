@@ -147,6 +147,16 @@ final class CheckView extends BorderPane {
         });
   }
 
+  /** The title of the finding that is selected, itself or one of its places, or empty. */
+  String selectedFinding() {
+    TreeItem<Object> item = tree.getSelectionModel().getSelectedItem();
+    return switch (item == null ? null : item.getValue()) {
+      case Finding f -> f.title();
+      case Place p -> findingOf(p).title();
+      case null, default -> "";
+    };
+  }
+
   private Finding findingOf(Place place) {
     return check.findings().stream()
         .filter(f -> f.places().stream().anyMatch(p -> p == place))

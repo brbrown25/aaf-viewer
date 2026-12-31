@@ -77,6 +77,10 @@ val samplesDir = rootProject.layout.projectDirectory.dir("samples")
 tasks.test {
     inputs.dir(samplesDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("samples")
     systemProperty("aaf.samples", samplesDir.asFile.path)
+    // Its example lesson has to work.
+    val teachersPage = rootProject.layout.projectDirectory.file("docs/content/for-teachers.md")
+    inputs.file(teachersPage).withPathSensitivity(PathSensitivity.NONE).withPropertyName("teachersPage")
+    systemProperty("aaf.teachers-page", teachersPage.asFile.path)
     // Draws in memory, so the tests need no screen.
     systemProperty("glass.platform", "Headless")
     systemProperty("prism.order", "sw")

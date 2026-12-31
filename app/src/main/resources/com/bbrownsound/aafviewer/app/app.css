@@ -19,3 +19,9 @@
 .severity { -fx-padding: 1 6; -fx-background-radius: 3; -fx-font-size: 11px; -fx-text-fill: white; -fx-background-color: #4a5568; }
 .severity-problem { -fx-background-color: #b3261e; }
 .severity-warning { -fx-background-color: #8a4b08; }
+.lesson { -fx-padding: 10 14; -fx-spacing: 7; -fx-border-width: 2 0 0 0; -fx-border-color: -fx-accent; }
+.lesson-row { -fx-alignment: center-left; }
+.lesson-title { -fx-font-weight: bold; }
+.lesson-step { -fx-font-size: 15px; }
+.lesson-result { -fx-font-weight: bold; }
+.lesson .label:focused { -fx-underline: true; }

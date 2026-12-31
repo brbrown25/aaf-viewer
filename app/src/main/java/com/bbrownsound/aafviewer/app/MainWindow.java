@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -28,6 +29,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.SeparatorMenuItem;
@@ -72,6 +74,7 @@ final class MainWindow {
   private final Tab classModelTab = new Tab("Class model", classModelView);
   private final Tab checkTab = new Tab("Check", checkView);
   private final TabPane tabs = new TabPane();
+  private final LessonView lessonView = new LessonView(this::lessonState);
   private final StackPane center = new StackPane();
   private final SplitPane panes = new SplitPane();
   private final MenuItem close = item("Close File", "Shortcut+W", this::closeDocument);
@@ -110,6 +113,13 @@ final class MainWindow {
 
     root.setTop(new VBox(menuBar(), problems));
     root.setCenter(center);
+    root.setBottom(lessonView);
+    timelineView.setOnLayout(lessonView::changed);
+    checkView
+        .tree()
+        .getSelectionModel()
+        .selectedItemProperty()
+        .addListener((o, was, is) -> lessonView.changed());
     center.getChildren().setAll(welcome());
 
     Scene scene = new Scene(root, 1280, 800);
@@ -174,6 +184,7 @@ final class MainWindow {
         new Menu(
             "Help",
             null,
+            lessonMenu(),
             item("Documentation", "F1", () -> services.showDocument(SITE)),
             item("About AAF Viewer", null, this::about));
     MenuBar bar = new MenuBar(file, view, help);
@@ -207,7 +218,10 @@ final class MainWindow {
     Button sample = new Button("Open the sample project");
     sample.setId("open-sample");
     sample.setOnAction(e -> openSample());
-    VBox box = new VBox(14, title, text, open, sample);
+    MenuButton lessons = new MenuButton("Start a lesson");
+    lessons.setId("start-lesson");
+    lessons.getItems().setAll(lessonItems());
+    VBox box = new VBox(14, title, text, open, sample, lessons);
     box.setAlignment(Pos.CENTER);
     box.getStyleClass().add("welcome");
     return box;
@@ -402,6 +416,11 @@ final class MainWindow {
 
   private void show(Document opened) {
     clear();
+    if (lessonView.lesson() != null
+        && lessonView.lesson().usesSample()
+        && !opened.title().equals(SAMPLE_TITLE)) {
+      lessonView.stop();
+    }
     document = opened;
     stage.setTitle(opened.title() + " – AAF Viewer");
     close.setDisable(false);
@@ -428,6 +447,7 @@ final class MainWindow {
   void closeDocument() {
     loads++;
     clear();
+    lessonView.stop();
     stage.setTitle("AAF Viewer");
     center.getChildren().setAll(welcome());
   }
@@ -483,6 +503,7 @@ final class MainWindow {
     } else if (document != null && isShown(checkTab)) {
       checkView.show(document.check());
     }
+    lessonView.changed();
   }
 
   private void zoom(double factor) {
@@ -549,6 +570,7 @@ final class MainWindow {
     connectionsView.highlight(object);
     classModelView.highlight(object);
     metadataView.reveal(object);
+    lessonView.changed();
   }
 
   /** Goes to an object on the timeline of its mob, or to the nearest block that holds it. */
@@ -565,6 +587,63 @@ final class MainWindow {
   private void showInMetadata(AafObject object) {
     select(object);
     showTab(metadataTab);
+  }
+
+  // Lessons
+
+  private Menu lessonMenu() {
+    Menu menu = new Menu("Lessons");
+    menu.getItems().setAll(lessonItems());
+    return menu;
+  }
+
+  private List<MenuItem> lessonItems() {
+    List<MenuItem> items = new ArrayList<>();
+    Lessons.builtIn().forEach(l -> items.add(item(l.title(), null, () -> startLesson(l))));
+    items.add(new SeparatorMenuItem());
+    items.add(item("Open Lesson File…", null, this::chooseLesson));
+    return items;
+  }
+
+  private void chooseLesson() {
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle("Open a lesson");
+    chooser
+        .getExtensionFilters()
+        .addAll(
+            new FileChooser.ExtensionFilter("Lessons", "*.txt"),
+            new FileChooser.ExtensionFilter("All files", "*.*"));
+    File file = chooser.showOpenDialog(stage);
+    if (file != null) {
+      openLesson(file.toPath());
+    }
+  }
+
+  void openLesson(Path path) {
+    try {
+      startLesson(LessonReader.read(path));
+    } catch (IOException e) {
+      fail("Could not open the lesson " + path.getFileName(), e);
+    }
+  }
+
+  private void startLesson(Lesson lesson) {
+    if (lesson.usesSample()) {
+      // So that nothing chosen earlier counts as a step that is done.
+      closeDocument();
+      showTab(timelineTab);
+      openSample();
+    }
+    lessonView.start(lesson);
+  }
+
+  private LessonState lessonState() {
+    return new LessonState(
+        document,
+        tabs.getSelectionModel().getSelectedItem().getText(),
+        selected,
+        timelineView.currentLayout(),
+        checkView.selectedFinding());
   }
 
   // The report of the check

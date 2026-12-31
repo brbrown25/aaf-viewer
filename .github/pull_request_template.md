@@ -14,4 +14,5 @@ See the [AI usage policy](https://github.com/brbrown25/aaf-viewer/blob/main/AI_P
 - [ ] Tests added or updated
 - [ ] Commit messages follow Conventional Commits and reference the issue
 - [ ] `docs/content` updated if this changes what people see, and `make docs` passes
+- [ ] Docs screenshots are up to date (`make screenshots`)
 - [ ] New sample files are listed in `samples/README.md` with their source and license

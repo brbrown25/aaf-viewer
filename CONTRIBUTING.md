@@ -21,7 +21,7 @@ make package  # build the app with its own Java inside
 - Cover behaviour changes with tests. A bug fix starts with a test that fails without the fix.
 - `make check` requires at least 80% line coverage of `core`.
 - Tests read the real files in [`samples`](samples/README.md), which also explains how to add one.
-- Tests of the window draw it in memory, and save screenshots in `app/build/screenshots`. If the look changes, copy the new ones to `docs/content/images`.
+- Tests of the window draw it in memory, and save screenshots in `app/build/screenshots`. Run `make screenshots` before every pull request that changes the app, and commit the images that changed.
 - Do not copy code from the AAF SDK or its viewer. They have other licenses.
 
 ## Documentation

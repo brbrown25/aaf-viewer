@@ -137,7 +137,7 @@ class ComparisonWindowTest {
 
   @SuppressWarnings("unchecked")
   private static TableView<Change> table(ComparisonWindow shown) {
-    return (TableView<Change>) shown.stage().getScene().lookup("#changes");
+    return (TableView<Change>) Fx.lookup(shown.stage(), "#changes");
   }
 
   /** The time at the left edge, worked out from where a block is on the canvas. */

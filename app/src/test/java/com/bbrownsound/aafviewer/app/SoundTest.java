@@ -375,7 +375,7 @@ class SoundTest {
   }
 
   private TimelineView view() {
-    return (TimelineView) stage.getScene().lookup(".timeline");
+    return (TimelineView) node(".timeline");
   }
 
   private Canvas canvas() {
@@ -391,10 +391,10 @@ class SoundTest {
   }
 
   private String status() {
-    return ((Label) stage.getScene().lookup(".timeline .status")).getText();
+    return ((Label) node(".timeline .status")).getText();
   }
 
   private Node node(String selector) {
-    return stage.getScene().lookup(selector);
+    return Fx.lookup(stage, selector);
   }
 }

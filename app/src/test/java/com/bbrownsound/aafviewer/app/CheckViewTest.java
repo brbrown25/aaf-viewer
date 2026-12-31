@@ -165,7 +165,7 @@ class CheckViewTest {
   }
 
   private TabPane tabs() {
-    return (TabPane) stage.getScene().lookup(".tab-pane");
+    return (TabPane) Fx.lookup(stage, ".tab-pane");
   }
 
   private CheckView view() {
@@ -173,7 +173,7 @@ class CheckViewTest {
   }
 
   private Node find(String id) {
-    return stage.getScene().getRoot().lookup(id);
+    return Fx.lookup(stage, id);
   }
 
   private String text(String id) throws Exception {

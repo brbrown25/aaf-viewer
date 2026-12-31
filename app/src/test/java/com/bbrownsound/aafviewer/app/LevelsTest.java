@@ -130,7 +130,7 @@ class LevelsTest {
 
   private TimelineView view() {
     return (TimelineView)
-        ((TabPane) stage.getScene().lookup(".tab-pane")).getTabs().getFirst().getContent();
+        ((TabPane) Fx.lookup(stage, ".tab-pane")).getTabs().getFirst().getContent();
   }
 
   private String status() {

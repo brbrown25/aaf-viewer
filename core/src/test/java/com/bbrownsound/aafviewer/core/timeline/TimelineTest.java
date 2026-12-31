@@ -40,11 +40,10 @@ class TimelineTest {
       assertEquals(
           List.of(
               Track.Kind.MARKER,
-              Track.Kind.TIMECODE,
               Track.Kind.PICTURE,
               Track.Kind.SOUND,
-              Track.Kind.OTHER,
-              Track.Kind.TIMECODE),
+              Track.Kind.TIMECODE,
+              Track.Kind.OTHER),
           kinds(timeline));
 
       Block layers = track(timeline, "Circles").lane().blocks().getFirst();

@@ -16,12 +16,27 @@ final class TimelineLayout {
   static final double PAD = 5;
   static final double MARKER = 12;
 
+  /** The height of a row that is folded, or that names a group. */
+  static final double THIN = 22;
+
+  static final double STRIP = 8;
+
   /**
-   * A track's row.
+   * The row of a track, or the one that names a group of tracks.
    *
+   * @param track null for a group
    * @param y the top
    */
-  record Row(Track track, double y, double height) {}
+  record Row(Track.Kind group, Track track, double y, double height, boolean folded) {
+
+    /** What the row stands for, which stays the same when the timeline is laid out again. */
+    Object key() {
+      return track == null ? group : track;
+    }
+  }
+
+  /** A block in a folded row, too thin for text. */
+  record Strip(Block block, Track track, double x, double y, double width) {}
 
   /**
    * A block's bar, and the box of details below it when the block is expanded.
@@ -53,11 +68,13 @@ final class TimelineLayout {
 
   private final Timeline timeline;
   private final Set<Block> expanded;
+  private final Folds folds;
   private final double scale;
   private final double origin;
   private final List<Row> rows = new ArrayList<>();
   private final List<Placed> blocks = new ArrayList<>();
   private final List<Caption> captions = new ArrayList<>();
+  private final List<Strip> strips = new ArrayList<>();
   private final double height;
 
   /**
@@ -65,19 +82,66 @@ final class TimelineLayout {
    *
    * @param scale pixels per second
    */
-  TimelineLayout(Timeline timeline, Set<Block> expanded, double scale) {
+  TimelineLayout(Timeline timeline, Set<Block> expanded, Folds folds, double scale) {
     this.timeline = timeline;
     this.expanded = expanded;
+    this.folds = folds;
     this.scale = scale;
     origin = timeline.startSeconds();
     double y = 0;
-    for (Track track : timeline.tracks()) {
-      double rowHeight =
-          PAD + lane(track, track.lane(), y + PAD, 0, Double.POSITIVE_INFINITY) + PAD;
-      rows.add(new Row(track, y, rowHeight));
-      y += rowHeight;
+    for (Track.Kind group : Track.Kind.values()) {
+      List<Track> tracks = timeline.tracks().stream().filter(t -> t.kind() == group).toList();
+      if (!tracks.isEmpty()) {
+        y = group(group, tracks, y);
+      }
     }
     height = y;
+  }
+
+  /** Places a group of tracks, and returns its bottom. */
+  private double group(Track.Kind group, List<Track> tracks, double top) {
+    boolean folded = folds.isFolded(group);
+    rows.add(new Row(group, null, top, THIN, folded));
+    double y = top + THIN;
+    if (folded) {
+      // The track at the top is drawn last, so that it covers the others.
+      tracks.reversed().forEach(t -> strip(t, top));
+      return y;
+    }
+    for (Track track : tracks) {
+      double rowHeight = THIN;
+      if (folds.isFolded(track)) {
+        strip(track, y);
+      } else {
+        rowHeight = PAD + lane(track, track.lane(), y + PAD, 0, Double.POSITIVE_INFINITY) + PAD;
+      }
+      rows.add(new Row(group, track, y, rowHeight, folds.isFolded(track)));
+      y += rowHeight;
+    }
+    return y;
+  }
+
+  private void strip(Track track, double rowTop) {
+    double y = rowTop + (THIN - STRIP) / 2;
+    for (Block block : track.lane().blocks()) {
+      strip(track, block, y);
+      if (block.kind() == Block.Kind.LAYERS) {
+        // The clips are what matters in a stack, and the top layer covers the ones below.
+        block.lanes().reversed().stream()
+            .flatMap(l -> l.blocks().stream())
+            .filter(b -> b.kind() != Block.Kind.LAYER_REFERENCE)
+            .forEach(b -> strip(track, b, y));
+      }
+    }
+  }
+
+  private void strip(Track track, Block block, double y) {
+    if (block.kind() != Block.Kind.GAP) {
+      double from = x(track.seconds(block.visibleStart()));
+      double to = x(track.seconds(block.visibleEnd()));
+      double least = block.kind() == Block.Kind.MARKER ? 3 : 1;
+      strips.add(new Strip(block, track, from, y, Math.max(least, to - from)));
+    }
   }
 
   List<Row> rows() {
@@ -87,6 +151,16 @@ final class TimelineLayout {
   /** Every bar, with containers before their contents and clips before transitions. */
   List<Placed> blocks() {
     return blocks;
+  }
+
+  /** The blocks of folded rows, in the order to draw them. */
+  List<Strip> strips() {
+    return strips;
+  }
+
+  /** The row at a height, or null. */
+  Row rowAt(double y) {
+    return rows.stream().filter(r -> y >= r.y() && y < r.y() + r.height()).findFirst().orElse(null);
   }
 
   List<Caption> captions() {

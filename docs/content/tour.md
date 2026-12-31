@@ -17,6 +17,16 @@ The left side lists every [mob](inside-an-aaf.md#mobs) in the file, starting wit
 | Teal | A source that a clip comes from |
 | Grey | Timecode, layers, and "Layer below", where a layer lets the one under it show |
 
+## Fold the tracks
+
+Tracks are grouped by what they carry: markers, picture, sound, timecode and everything else. Picture and sound start open. Click the arrow next to a track or a group to fold it into a thin strip, or to open it again. The strip keeps the colours, so you can still see where the clips are. Fold the sound to study the picture edit, or the other way round.
+
+![Every track folded into a strip](images/collapsed-tracks.png)
+
+**Collapse tracks** folds every track in the open groups, and **Expand tracks** opens them again. **Collapse all** closes the blocks instead. When you select something in another tab, its track opens by itself.
+
+Click the name of a track to see what AAF stores about it.
+
 ## Open a block
 
 Click the arrow on a block, or double-click it, to see what it is made of. If the block is too narrow to read, the view zooms in.
@@ -36,6 +46,8 @@ An **effect** opens into the pieces it works on. A **stack of layers** opens int
 | Move around a diagram | Drag, or scroll | Arrow keys |
 | Move between blocks | Click | Arrow keys |
 | Open or close a block | Arrow or double-click | ++enter++ |
+| Fold or open a track | Arrow next to its name | ++shift+left++ and ++shift+right++ |
+| Move between tracks | Click the name | ++shift+up++ and ++shift+down++ |
 | Switch views | Tabs | ++ctrl+1++ to ++ctrl+4++ |
 
 ## The connections

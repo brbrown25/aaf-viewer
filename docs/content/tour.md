@@ -2,6 +2,8 @@
 
 Click **Open the sample project** on the first screen. It is a short test sequence exported from Avid Media Composer, with three layers of video, markers and sound. It comes from the [OpenTimelineIO](https://github.com/OpenTimelineIO/otio-aaf-adapter) project. The app only reads files, so nothing you do can damage one.
 
+The app is light or dark, whichever your computer is set to.
+
 ## The timeline
 
 ![The sample project on the timeline](images/timeline.png)

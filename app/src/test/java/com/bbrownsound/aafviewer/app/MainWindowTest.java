@@ -29,16 +29,19 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeItem;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -583,6 +586,33 @@ class MainWindowTest {
         }
       }
     }
+  }
+
+  @Test
+  void messagesHaveTheColorsOfTheWindow() throws Exception {
+    for (ColorScheme scheme : ColorScheme.values()) {
+      Fx.run(() -> window.applyColors(scheme));
+      choose("About AAF Viewer");
+      Fx.run(() -> {
+        DialogPane pane =
+            Stage.getWindows().stream()
+                .map(w -> w.getScene().getRoot())
+                .filter(DialogPane.class::isInstance)
+                .map(DialogPane.class::cast)
+                .findFirst()
+                .orElseThrow();
+        WritableImage image = pane.getScene().snapshot(null);
+        double corner =
+            image.getPixelReader().getColor(4, (int) image.getHeight() - 4).getBrightness();
+        assertEquals(scheme == ColorScheme.DARK, corner < 0.3, scheme + " " + corner);
+        assertEquals(scheme == ColorScheme.DARK, brightnessOfText(pane) > 0.7, scheme::toString);
+        pane.getScene().getWindow().hide();
+      });
+    }
+  }
+
+  private static double brightnessOfText(DialogPane pane) {
+    return ((Color) ((Label) pane.lookup(".content.label")).getTextFill()).getBrightness();
   }
 
   @Test

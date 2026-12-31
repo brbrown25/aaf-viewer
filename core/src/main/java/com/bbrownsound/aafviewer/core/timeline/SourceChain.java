@@ -12,7 +12,7 @@ import java.util.Set;
  * Follows a source clip back to where its material came from: usually from the clip in the bin, to
  * the media file, to the tape.
  */
-final class SourceChain {
+public final class SourceChain {
 
   /**
    * One step of the chain.
@@ -20,22 +20,28 @@ final class SourceChain {
    * @param slot the track the clip uses, or null when the mob does not have it
    * @param position where in that track the clip starts, in the track's edit units
    */
-  record Step(AafObject mob, AafObject slot, long position) {
+  public record Step(AafObject mob, AafObject slot, long position) {
 
     String name() {
       return MobInfo.name(mob);
     }
 
+    /** The timecode where the clip starts, or null when the mob has none. */
+    public Timecode timecode() {
+      return timecodeAt(mob, slot, position);
+    }
+
     /** The file name, or the timecode, that finds the material again. */
     String detail() {
-      Timecode timecode = timecodeAt(mob, slot, position);
+      Timecode timecode = timecode();
       return MobInfo.fileName(mob).orElse(timecode == null ? "" : timecode.toString());
     }
   }
 
   private SourceChain() {}
 
-  static List<Step> of(AafObject sourceClip, EditRate rate, MobIndex mobs) {
+  /** Every step from a source clip back to where it was recorded, nearest first. */
+  public static List<Step> of(AafObject sourceClip, EditRate rate, MobIndex mobs) {
     List<Step> steps = new ArrayList<>();
     Set<MobId> visited = new HashSet<>();
     AafObject clip = sourceClip;

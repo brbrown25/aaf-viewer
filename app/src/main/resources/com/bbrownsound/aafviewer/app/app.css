@@ -16,3 +16,6 @@
 .welcome { -fx-padding: 40; }
 .welcome-title { -fx-font-size: 24px; -fx-font-weight: bold; }
 .tree-table-row-cell { -fx-indent: 0.8em; }
+.severity { -fx-padding: 1 6; -fx-background-radius: 3; -fx-font-size: 11px; -fx-text-fill: white; -fx-background-color: #4a5568; }
+.severity-problem { -fx-background-color: #b3261e; }
+.severity-warning { -fx-background-color: #8a4b08; }

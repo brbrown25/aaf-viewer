@@ -1,4 +1,4 @@
-.PHONY: all run package build test check format coverage clean docs docs-serve
+.PHONY: all run package build test check format coverage clean screenshots docs docs-serve
 
 all: check
 
@@ -27,6 +27,14 @@ coverage:
 
 clean:
 	./gradlew clean
+
+# Draws the window again and replaces every image in the docs with the new one.
+screenshots:
+	./gradlew :app:test --rerun
+	@set -e; for image in docs/content/images/*.png; do \
+		cp "app/build/screenshots/$$(basename "$$image")" "$$image"; \
+	done
+	@git status --short docs/content/images
 
 # Docs. These targets keep a private virtualenv in .venv, because a globally installed mkdocs does
 # not have the Material theme.

@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 /**
  * A mob laid out in time. Any mob with tracks can be shown this way, not only sequences.
  *
- * @param tracks markers, the main timecode, picture, sound, and then everything else
+ * @param tracks in groups: markers, picture, sound, timecode, and then everything else
  * @param startTimecode the timecode at second zero, or null when the mob has no timecode track
  */
 public record Timeline(AafObject mob, List<Track> tracks, Timecode startTimecode) {
@@ -101,11 +101,6 @@ public record Timeline(AafObject mob, List<Track> tracks, Timecode startTimecode
     Collections.reverse(ordered);
     tracks.stream().filter(t -> t.kind() != Track.Kind.PICTURE).forEach(ordered::add);
     ordered.sort(Comparator.comparing(Track::kind));
-    // Avid adds timecode tracks for film and other rates. One is enough above the picture.
-    List<Track> timecodes =
-        ordered.stream().filter(t -> t.kind() == Track.Kind.TIMECODE).skip(1).toList();
-    ordered.removeAll(timecodes);
-    ordered.addAll(timecodes);
     return List.copyOf(ordered);
   }
 }

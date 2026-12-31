@@ -13,9 +13,9 @@ public record Track(
   /** What a track carries, in the order tracks are shown. */
   public enum Kind {
     MARKER,
-    TIMECODE,
     PICTURE,
     SOUND,
+    TIMECODE,
     OTHER
   }
 

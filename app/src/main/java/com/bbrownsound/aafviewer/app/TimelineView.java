@@ -3,6 +3,7 @@ package com.bbrownsound.aafviewer.app;
 import com.bbrownsound.aafviewer.app.TimelineLayout.Placed;
 import com.bbrownsound.aafviewer.core.AafObject;
 import com.bbrownsound.aafviewer.core.timeline.Block;
+import com.bbrownsound.aafviewer.core.timeline.Lane;
 import com.bbrownsound.aafviewer.core.timeline.Timeline;
 import com.bbrownsound.aafviewer.core.timeline.Track;
 import java.util.Collections;
@@ -10,7 +11,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -20,6 +20,7 @@ import javafx.geometry.Orientation;
 import javafx.scene.AccessibleRole;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.Separator;
@@ -43,9 +44,10 @@ import javafx.scene.text.Text;
  */
 final class TimelineView extends BorderPane {
 
-  private static final double HEADER = 104;
+  private static final double HEADER = 128;
   private static final double RULER = 28;
   private static final double ARROW = 18;
+  private static final double TRACK_NAME = 34;
 
   /** Details narrower than this cannot be read, so expanding a block zooms in to at least this. */
   private static final double READABLE = 320;
@@ -66,13 +68,21 @@ final class TimelineView extends BorderPane {
   private final Label status = new Label();
   private final Tooltip tooltip = new Tooltip();
   private final Set<Block> expanded = Collections.newSetFromMap(new IdentityHashMap<>());
+  private final Map<Timeline, Folds> foldsByTimeline = new IdentityHashMap<>();
+  private final Button foldTracks =
+      Buttons.make("Collapse tracks", "Fold or unfold every track", this::foldOrUnfoldAll);
   private final Map<String, Double> textWidths = new HashMap<>();
   private Palette palette = Palette.LIGHT;
   private Timeline timeline;
   private TimelineLayout layout;
+  private Folds folds;
   private Clock clock;
   private Block selected;
   private AafObject highlighted;
+
+  /** The track or group that the keyboard folds: the key of a row. */
+  private Object currentRow;
+
   private double scale = 1;
   private boolean fitted = true;
 
@@ -88,7 +98,9 @@ final class TimelineView extends BorderPane {
     canvas.setId("timeline-canvas");
     canvas.setFocusTraversable(true);
     canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-    canvas.setAccessibleText("Timeline. Use the arrow keys to move between blocks.");
+    canvas.setAccessibleText(
+        "Timeline. Use the arrow keys to move between blocks. "
+            + "Hold Shift to move between tracks, and to open and close them.");
     canvas.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     canvas.addEventHandler(MouseEvent.MOUSE_MOVED, this::hovered);
     canvas.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
@@ -107,7 +119,8 @@ final class TimelineView extends BorderPane {
             "Zoom to block", "Fill the view with the selected block", this::zoomToSelected),
         new Separator(),
         Buttons.make("Expand", "Show what the selected block is made of", () -> expand(selected)),
-        Buttons.make("Collapse all", "Hide all details", this::collapseAll));
+        Buttons.make("Collapse all", "Hide all details", this::collapseAll),
+        foldTracks);
   }
 
   private GridPane content() {
@@ -136,12 +149,15 @@ final class TimelineView extends BorderPane {
     timeline = newTimeline;
     selected = null;
     layout = null;
+    currentRow = null;
     status.setText("");
     if (timeline == null) {
+      foldsByTimeline.clear();
       draw();
       return;
     }
     clock = new Clock(timeline);
+    folds = foldsByTimeline.computeIfAbsent(timeline, Folds::new);
     openLayers();
     down.setValue(0);
     fit();
@@ -159,14 +175,50 @@ final class TimelineView extends BorderPane {
     draw();
   }
 
-  /** Marks the blocks that stand for an object that was selected elsewhere. */
+  /**
+   * Marks the blocks that stand for an object that was selected elsewhere, and opens the track that
+   * they are on.
+   */
   void highlight(AafObject object) {
     highlighted = object;
     if (selected != null && selected.object() != object) {
       selected = null;
       status.setText("");
     }
+    if (timeline != null && selected == null && object != null) {
+      unfoldFor(object);
+    }
     draw();
+  }
+
+  private void unfoldFor(AafObject object) {
+    for (Track track : timeline.tracks()) {
+      boolean onTrack = holds(track.lane(), object);
+      if (!onTrack && track.slot() != object) {
+        continue;
+      }
+      boolean hidden = folds.isFolded(track.kind()) || onTrack && folds.isFolded(track);
+      if (hidden) {
+        folds.fold(track.kind(), false);
+        if (onTrack) {
+          folds.fold(track, false);
+        }
+        relayout();
+        layout.blocks().stream()
+            .filter(p -> p.block().object() == object)
+            .findFirst()
+            .ifPresentOrElse(this::reveal, () -> revealRow(track));
+      }
+      return;
+    }
+  }
+
+  /** Whether a lane shows an object, also inside blocks that are expanded. */
+  private boolean holds(Lane lane, AafObject object) {
+    return lane.blocks().stream()
+        .anyMatch(b ->
+            b.object() == object
+                || expanded.contains(b) && b.lanes().stream().anyMatch(l -> holds(l, object)));
   }
 
   TimelineLayout currentLayout() {
@@ -220,7 +272,10 @@ final class TimelineView extends BorderPane {
   }
 
   private void relayout() {
-    layout = new TimelineLayout(timeline, expanded, scale);
+    layout = new TimelineLayout(timeline, expanded, folds, scale);
+    boolean allFolded = folds.allListedFolded();
+    foldTracks.setDisable(folds.listed().isEmpty());
+    foldTracks.setText(allFolded && !foldTracks.isDisabled() ? "Expand tracks" : "Collapse tracks");
     adjust(across, layout.width() + 16, viewWidth());
     adjust(down, layout.height(), viewHeight());
     draw();
@@ -305,12 +360,19 @@ final class TimelineView extends BorderPane {
     if (layout == null || event.getButton() != MouseButton.PRIMARY) {
       return;
     }
+    TimelineLayout.Row row = rowUnder(event);
     if (event.getX() < HEADER) {
-      double y = event.getY() - RULER + down.getValue();
-      layout.rows().stream()
-          .filter(r -> event.getY() > RULER && y >= r.y() && y < r.y() + r.height())
-          .findFirst()
-          .ifPresent(r -> onSelect.accept(r.track().slot()));
+      if (row != null && (row.track() == null || event.getX() < TRACK_NAME)) {
+        fold(row, !row.folded());
+      } else if (row != null) {
+        selectRow(row);
+      }
+      return;
+    }
+    if (row != null && row.folded()) {
+      if (event.getClickCount() == 2) {
+        fold(row, false);
+      }
       return;
     }
     Placed placed = under(event);
@@ -326,16 +388,115 @@ final class TimelineView extends BorderPane {
     }
   }
 
+  private TimelineLayout.Row rowUnder(MouseEvent event) {
+    return layout == null || event.getY() < RULER
+        ? null
+        : layout.rowAt(event.getY() - RULER + down.getValue());
+  }
+
   private void hovered(MouseEvent event) {
     Placed placed = under(event);
-    tooltip.setText(
-        placed == null
-            ? "Click a block to see what it is. Double-click to expand it."
-            : describe(placed));
+    TimelineLayout.Row row = rowUnder(event);
+    String hint = "Click a block to see what it is. Double-click to expand it.";
+    if (placed != null) {
+      hint = describe(placed);
+    } else if (row != null && (row.folded() || event.getX() < HEADER)) {
+      hint = describe(row);
+    }
+    tooltip.setText(hint);
+  }
+
+  // Folding tracks
+
+  private void fold(TimelineLayout.Row row, boolean folded) {
+    currentRow = row.key();
+    if (row.track() == null) {
+      folds.fold(row.group(), folded);
+    } else {
+      folds.fold(row.track(), folded);
+    }
+    relayout();
+    announceRow();
+  }
+
+  void foldOrUnfoldAll() {
+    if (timeline != null) {
+      boolean folded = !folds.allListedFolded();
+      folds.listed().forEach(t -> folds.fold(t, folded));
+      relayout();
+    }
+  }
+
+  private void selectRow(TimelineLayout.Row row) {
+    currentRow = row.key();
+    if (row.track() != null) {
+      onSelect.accept(row.track().slot());
+    }
+    announceRow();
+    draw();
+  }
+
+  private void announceRow() {
+    TimelineLayout.Row row = rowOf(currentRow);
+    if (row != null) {
+      String description = describe(row);
+      status.setText(description);
+      canvas.setAccessibleText(description);
+    }
+  }
+
+  private TimelineLayout.Row rowOf(Object key) {
+    return layout.rows().stream().filter(r -> r.key() == key).findFirst().orElse(null);
+  }
+
+  /** Folds and unfolds with the keyboard. A track that is folded already folds its group. */
+  private void foldCurrent(boolean folded) {
+    TimelineLayout.Row row = rowOf(currentRow);
+    if (row == null) {
+      return;
+    }
+    if (folded && row.folded() && row.track() != null) {
+      row = rowOf(row.group());
+    }
+    fold(row, folded);
+    revealRow(currentRow);
+  }
+
+  private void moveRow(boolean forward) {
+    List<TimelineLayout.Row> rows = layout.rows();
+    int index = rows.indexOf(rowOf(currentRow));
+    int next = index < 0 ? 0 : Math.clamp(index + (forward ? 1 : -1), 0, rows.size() - 1);
+    if (!rows.isEmpty()) {
+      selectRow(rows.get(next));
+      revealRow(currentRow);
+    }
+  }
+
+  private void revealRow(Object key) {
+    TimelineLayout.Row row = rowOf(key);
+    if (row == null) {
+      return;
+    }
+    if (row.y() < down.getValue()) {
+      scrollTo(down, row.y());
+    } else if (row.y() + row.height() > down.getValue() + viewHeight()) {
+      scrollTo(down, Math.min(row.y(), row.y() + row.height() - viewHeight()));
+    }
+  }
+
+  private String describe(TimelineLayout.Row row) {
+    String state = row.folded() ? "folded" : "open";
+    if (row.track() != null) {
+      return "%s track %s, %s".formatted(groupName(row.group()), row.track().name(), state);
+    }
+    long count = count(row.group());
+    return "%s: %d %s, %s"
+        .formatted(groupName(row.group()), count, count == 1 ? "track" : "tracks", state);
   }
 
   void select(Placed placed) {
     selected = placed.block();
+    currentRow = placed.track();
     highlighted = selected.object();
     String description = describe(placed);
     status.setText(description);
@@ -383,6 +544,16 @@ final class TimelineView extends BorderPane {
 
   private void keyPressed(KeyEvent event) {
     if (layout == null || event.isShortcutDown()) {
+      return;
+    }
+    if (event.isShiftDown() && event.getCode().isArrowKey()) {
+      switch (event.getCode()) {
+        case LEFT -> foldCurrent(true);
+        case RIGHT -> foldCurrent(false);
+        case UP -> moveRow(false);
+        default -> moveRow(true);
+      }
+      event.consume();
       return;
     }
     switch (event.getCode()) {
@@ -522,6 +693,7 @@ final class TimelineView extends BorderPane {
         }
       }
     }
+    drawStrips(g, left, top);
     g.setFont(SMALL);
     g.setFill(palette.faintText());
     for (TimelineLayout.Caption c : layout.captions()) {
@@ -536,13 +708,26 @@ final class TimelineView extends BorderPane {
   }
 
   private void drawRows(GraphicsContext g, double left, double width) {
-    List<TimelineLayout.Row> rows = layout.rows();
-    for (int i = 0; i < rows.size(); i++) {
-      TimelineLayout.Row row = rows.get(i);
-      g.setFill(i % 2 == 0 ? palette.background() : palette.alternate());
+    for (TimelineLayout.Row row : layout.rows()) {
+      g.setFill(row.track() == null ? palette.alternate() : palette.background());
       g.fillRect(left, row.y(), width, row.height());
       g.setFill(palette.line());
       g.fillRect(left, row.y() + row.height() - 1, width, 1);
+    }
+  }
+
+  private void drawStrips(GraphicsContext g, double left, double top) {
+    for (TimelineLayout.Strip s : layout.strips()) {
+      double from = Math.max(s.x(), left - 4);
+      double to = Math.min(s.x() + s.width(), left + viewWidth() + 4);
+      if (to > from && s.y() + TimelineLayout.STRIP >= top && s.y() <= top + viewHeight()) {
+        boolean marked = highlighted != null && s.block().object() == highlighted;
+        // The free pixel at the end shows the cut, also where a strip covers another one.
+        g.setFill(palette.background());
+        g.fillRect(from, s.y(), to - from, TimelineLayout.STRIP);
+        g.setFill(marked ? palette.selection() : palette.fill(s.block(), s.track()));
+        g.fillRect(from, s.y(), Math.max(1, to - from - 1), TimelineLayout.STRIP);
+      }
     }
   }
 
@@ -669,16 +854,19 @@ final class TimelineView extends BorderPane {
       if (y > height || y + row.height() < RULER) {
         continue;
       }
-      if (row.track().slot() == highlighted) {
+      boolean group = row.track() == null;
+      if (group ? row.key() == currentRow : row.track().slot() == highlighted) {
         g.setFill(palette.selection());
         g.fillRect(0, y, 3, row.height() - 1);
       }
+      double name = group ? 22 : TRACK_NAME;
+      double middle = group || row.folded() ? y + TimelineLayout.THIN / 2 : y + 19;
+      drawArrow(g, name - 14, middle, !row.folded());
       g.setFill(palette.text());
-      g.setFont(LABEL);
-      drawText(g, row.track().name(), 12, y + 17, HEADER - 18);
-      g.setFill(palette.faintText());
-      g.setFont(SMALL);
-      drawText(g, kindName(row.track().kind()), 12, y + 31, HEADER - 18);
+      g.setFont(group ? LABEL : SMALL);
+      String text =
+          group ? groupName(row.group()) + " (" + count(row.group()) + ")" : row.track().name();
+      drawText(g, text, name, middle + 4, HEADER - 6 - name);
       g.setFill(palette.line());
       g.fillRect(0, y + row.height() - 1, HEADER, 1);
     }
@@ -687,9 +875,18 @@ final class TimelineView extends BorderPane {
     g.fillRect(HEADER - 1, 0, 1, height);
   }
 
-  private static String kindName(Track.Kind kind) {
-    String name = kind.name().toLowerCase(Locale.ROOT);
-    return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+  private long count(Track.Kind group) {
+    return timeline.tracks().stream().filter(t -> t.kind() == group).count();
+  }
+
+  private static String groupName(Track.Kind kind) {
+    return switch (kind) {
+      case MARKER -> "Markers";
+      case PICTURE -> "Picture";
+      case SOUND -> "Sound";
+      case TIMECODE -> "Timecode";
+      case OTHER -> "Other";
+    };
   }
 
   /** Draws text, cut short with an ellipsis when there is not enough room. */

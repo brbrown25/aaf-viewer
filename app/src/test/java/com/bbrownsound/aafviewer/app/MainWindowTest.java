@@ -14,6 +14,7 @@ import com.bbrownsound.aafviewer.core.graph.ClassModel;
 import com.bbrownsound.aafviewer.core.graph.Connections;
 import com.bbrownsound.aafviewer.core.graph.Graph;
 import com.bbrownsound.aafviewer.core.timeline.Block;
+import com.bbrownsound.aafviewer.core.timeline.Track;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -119,6 +120,145 @@ class MainWindowTest {
     });
     assertTrue(placed(b -> b == clip.block()).width() > 200);
     Fx.screenshot(stage, "expanded-effect");
+  }
+
+  @Test
+  void onlyPictureAndSoundStartOpen() throws Exception {
+    openRealProject();
+    assertEquals(
+        List.of("MARKER -", "PICTURE +", "SOUND +", "TIMECODE -", "OTHER -"),
+        Fx.get(() ->
+            view().currentLayout().rows().stream()
+                .filter(r -> r.track() == null)
+                .map(r -> r.group() + (r.folded() ? " -" : " +"))
+                .toList()));
+    chooseInList("KOLL-HD.mp4");
+    assertTrue(Fx.get(() -> !view().currentLayout().blocks().isEmpty()));
+  }
+
+  @Test
+  void aTrackFoldsIntoAStripAndBack() throws Exception {
+    openRealProject();
+    Placed clip = placed(b -> b.kind() == Block.Kind.CLIP && b.label().equals("KOLL-HD.mp4"));
+    click(clip, 5, 1);
+    double height = Fx.get(() -> view().currentLayout().height());
+    clickRow(clip.track(), 24, 1);
+    assertTrue(row(clip.track()).folded());
+    assertNull(Fx.get(() -> view().currentLayout().find(clip.block())));
+    assertTrue(
+        Fx.get(() ->
+            view().currentLayout().strips().stream().anyMatch(s -> s.block() == clip.block())));
+    assertTrue(statusOf(0).endsWith("folded"), () -> statusOf(0));
+
+    // The clip was open, and still is.
+    clickRow(clip.track(), 300, 2);
+    assertFalse(row(clip.track()).folded());
+    assertEquals(height, Fx.get(() -> view().currentLayout().height()));
+
+    clickRow(clip.track(), 60, 1);
+    assertFalse(row(clip.track()).folded());
+    assertEquals(clip.track().name(), text("#inspector-title"));
+  }
+
+  @Test
+  void aGroupFoldsAllItsTracks() throws Exception {
+    openRealProject();
+    int before = Fx.get(() -> view().currentLayout().rows().size());
+    clickRow(Track.Kind.SOUND, 60, 1);
+    assertTrue(row(Track.Kind.SOUND).folded());
+    assertEquals(before - 3, Fx.get(() -> view().currentLayout().rows().size()));
+    clickRow(Track.Kind.MARKER, 60, 1);
+    assertEquals(
+        3,
+        Fx.get(() ->
+            view().currentLayout().blocks().stream()
+                .filter(p -> p.block().kind() == Block.Kind.MARKER)
+                .count()));
+
+    // Going to another mob and back keeps what was folded.
+    chooseInList("KOLL-HD.mp4");
+    chooseInList("OTIO TEST - multitrack.Exported.01");
+    assertTrue(row(Track.Kind.SOUND).folded());
+    assertFalse(row(Track.Kind.MARKER).folded());
+  }
+
+  @Test
+  void theButtonFoldsTheTracksThatAreListed() throws Exception {
+    openRealProject();
+    Fx.run(() -> button("Collapse tracks").fire());
+    assertTrue(Fx.get(() -> view().currentLayout().blocks().isEmpty()));
+    Fx.screenshot(stage, "collapsed-tracks");
+    clickRow(Track.Kind.TIMECODE, 10, 1);
+    assertFalse(Fx.get(() -> view().currentLayout().blocks().isEmpty()));
+    clickRow(Track.Kind.TIMECODE, 10, 1);
+    Fx.run(() -> button("Expand tracks").fire());
+    assertFalse(Fx.get(() -> view().currentLayout().blocks().isEmpty()));
+    clickRow(Track.Kind.PICTURE, 10, 1);
+    clickRow(Track.Kind.SOUND, 10, 1);
+    assertTrue(Fx.get(() -> button("Collapse tracks").isDisabled()));
+  }
+
+  @Test
+  void selectingSomethingElsewhereOpensItsTrack() throws Exception {
+    openRealProject();
+    Placed clip = placed(b -> b.kind() == Block.Kind.CLIP && b.label().equals("KOLL-HD.mp4"));
+    clickRow(clip.track(), 24, 1);
+    clickRow(Track.Kind.PICTURE, 10, 1);
+    Fx.run(() -> view().highlight(clip.track().slot()));
+    assertFalse(row(Track.Kind.PICTURE).folded());
+    assertTrue(row(clip.track()).folded());
+
+    clickRow(Track.Kind.PICTURE, 10, 1);
+    Fx.run(() -> view().highlight(clip.block().object()));
+    assertFalse(row(Track.Kind.PICTURE).folded());
+    assertFalse(row(clip.track()).folded());
+  }
+
+  @Test
+  void theKeyboardFoldsTracks() throws Exception {
+    openRealProject();
+    Placed clip = placed(b -> b.kind() == Block.Kind.CLIP);
+    Fx.run(() -> view().select(clip));
+    pressShift(KeyCode.LEFT);
+    assertTrue(row(clip.track()).folded());
+    pressShift(KeyCode.LEFT);
+    assertTrue(row(Track.Kind.PICTURE).folded());
+    pressShift(KeyCode.RIGHT);
+    assertFalse(row(Track.Kind.PICTURE).folded());
+    pressShift(KeyCode.DOWN);
+    assertEquals(clip.track().name(), text("#inspector-title"));
+    pressShift(KeyCode.RIGHT);
+    assertFalse(row(clip.track()).folded());
+    pressShift(KeyCode.UP);
+    pressShift(KeyCode.UP);
+    pressShift(KeyCode.RIGHT);
+    assertFalse(row(Track.Kind.MARKER).folded());
+  }
+
+  private TimelineLayout.Row row(Object key) throws Exception {
+    return Fx.get(() ->
+        view().currentLayout().rows().stream()
+            .filter(r -> r.key() == key)
+            .findFirst()
+            .orElseThrow());
+  }
+
+  /** Clicks a row of the timeline, which has to be in view without scrolling. */
+  private void clickRow(Object key, double x, int count) throws Exception {
+    double y = row(key).y() + 11 + 28;
+    Fx.run(() -> {
+      Node canvas = view().lookup("#timeline-canvas");
+      canvas.fireEvent(mouse(MouseEvent.MOUSE_MOVED, canvas.localToScene(x, y), 0));
+      canvas.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, canvas.localToScene(x, y), count));
+    });
+  }
+
+  private void pressShift(KeyCode code) throws Exception {
+    Fx.run(() ->
+        view()
+            .lookup("#timeline-canvas")
+            .fireEvent(
+                new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, true, false, false, false)));
   }
 
   @Test
@@ -437,6 +577,7 @@ class MainWindowTest {
             for (Placed p : List.copyOf(view.currentLayout().blocks())) {
               view.toggle(p.block());
             }
+            view.foldOrUnfoldAll();
             assertTrue(view.currentLayout().height() >= 0);
           });
         }

@@ -1,0 +1,30 @@
+# The page for teachers in the documentation explains this format.
+title=Find the recording behind a clip
+goal=Follow one clip from the edit back to the file it came from.
+file=sample
+
+step.1=Click the clip KOLL-HD.mp4 on the timeline. It is on Layer 3 of the picture track.
+step.1.hint=Picture clips are blue. With the keyboard, go to the timeline and use the arrow keys.
+step.1.done=select: SourceClip, KOLL-HD.mp4
+step.1.then=This is a source clip. It holds no picture. It only says which part of which material to show here.
+
+step.2=Now open the clip to see where it comes from. Click the small arrow at its start.
+step.2.hint=Double-clicking the clip opens it too. With the keyboard, press Enter on the clip.
+step.2.done=open: KOLL-HD.mp4
+step.2.then=Each row below the clip is one step further back: the master clip, the media file that Avid made, and what that was imported from.
+
+step.3=Click the last of those rows, the one called "Imported from".
+step.3.hint=It is the lowest of the three. Scroll down if you cannot see it.
+step.3.done=select: Imported from, KOLL-HD.mp4
+step.3.then=The trail ends here, at a file called KOLL-HD.mp4 that somebody imported into Avid. Material from a tape would end at the tape and its timecode.
+
+step.4=This project has five clips. What do their trails all end at?
+step.4.hint=Open another clip, or look under "Files, tapes and other sources" in the list on the left.
+step.4.choices=A tape | An imported file | A film roll
+step.4.done=answer: An imported file
+step.4.then=For something shot on tape you would find the tape here, and the timecode to find the same moment on it.
+
+step.5=Open the Connections tab to see the same trail as a drawing.
+step.5.hint=The tabs are above the timeline. They are in the View menu as well.
+step.5.done=tab: Connections
+step.5.then=The sequence is on the left, and the lines lead to what it is made of. Another application follows the same lines to find the material again.

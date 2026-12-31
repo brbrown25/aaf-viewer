@@ -101,6 +101,7 @@ final class TimelineView extends BorderPane {
   private double ahead;
 
   private boolean following;
+  private Runnable onLayout = () -> {};
   private Map<Block, Mark> marks = Map.of();
 
   TimelineView(Consumer<AafObject> onSelect) {
@@ -333,6 +334,12 @@ final class TimelineView extends BorderPane {
     adjust(down, 0, layout.height(), viewHeight());
     draw();
     lead();
+    onLayout.run();
+  }
+
+  /** Runs something whenever blocks or tracks may have been opened or closed. */
+  void setOnLayout(Runnable action) {
+    onLayout = action;
   }
 
   // Comparing with another timeline
@@ -1062,7 +1069,7 @@ final class TimelineView extends BorderPane {
     return timeline.tracks().stream().filter(t -> t.kind() == group).count();
   }
 
-  private static String groupName(Track.Kind kind) {
+  static String groupName(Track.Kind kind) {
     return switch (kind) {
       case MARKER -> "Markers";
       case PICTURE -> "Picture";

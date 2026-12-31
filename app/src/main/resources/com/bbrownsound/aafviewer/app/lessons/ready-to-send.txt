@@ -1,0 +1,31 @@
+# The page for teachers in the documentation explains this format.
+title=Would this arrive complete?
+goal=Find out what would be missing if you sent this file as it is.
+file=sample
+
+step.1=Open the Check tab.
+step.1.hint=It is the last tab above the timeline, and in the View menu.
+step.1.done=tab: Check
+step.1.then=The checks found nothing wrong with the file itself. A file can be in order and still arrive without everything it needs.
+
+step.2=Click the warning "Media that is not included".
+step.2.hint=It is under "Handing it over".
+step.2.done=finding: Media that is not included
+step.2.then=The picture and sound are in 15 other files. This AAF only says where each of them was.
+
+step.3=How many of those files belong to KOLL-HD.mp4?
+step.3.hint=Open the warning with the arrow before it, and count the lines that start with KOLL-HD.mp4.
+step.3.choices=One | Three | Five
+step.3.done=answer: Three
+step.3.then=There is one file for the picture and one for each of its two sound channels. Forget one, and part of the clip is missing.
+
+step.4=Click the note "Clips with handles shorter than 1 second".
+step.4.hint=It is below the files that you just counted.
+step.4.done=finding: Clips with handles shorter than 1 second
+step.4.then=A handle is spare material before or after the part that is used. The picture clips here have none, so nobody could make them longer.
+
+step.5=You send only this AAF. What does the other person get?
+step.5.hint=Think of what the file holds, and of what it only points to.
+step.5.choices=The finished programme | The edit without picture and sound | Nothing they can open
+step.5.done=answer: The edit without picture and sound
+step.5.then=Every cut, name and timecode is there, but the clips stay offline until the 15 files arrive too. Many applications can also put the sound inside the AAF when they export it.

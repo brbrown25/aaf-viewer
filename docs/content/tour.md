@@ -102,3 +102,7 @@ In a list of properties, `[0..1]` marks one that can be left out. The list at th
 ## The check
 
 The **Check** tab looks for mistakes in the file, and for things that often go wrong when it is handed over. [Check a file before handing it over](check.md) explains every check.
+
+## Lessons
+
+**Help > Lessons** has short exercises that use the sample project. The steps appear below the timeline, and each one notices when you have done it. [For teachers](for-teachers.md) explains how to use them in a class and how to write your own.

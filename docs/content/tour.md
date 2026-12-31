@@ -74,11 +74,13 @@ An **effect** opens into the pieces it works on. A **stack of layers** opens int
 | Show everything | **Fit** | ++ctrl+0++ (++cmd+0++) |
 | Move around a diagram | Drag, or scroll | Arrow keys |
 | Move between blocks | Click | Arrow keys |
-| Open or close a block | Arrow or double-click | ++enter++ |
+| Open or close a block | Arrow or double-click | ++enter++ or ++space++ |
 | Play or stop a clip | **Play** | ++p++ |
 | Fold or open a track | Arrow next to its name | ++shift+left++ and ++shift+right++ |
 | Move between tracks | Click the name | ++shift+up++ and ++shift+down++ |
 | Switch views | Tabs | ++ctrl+1++ to ++ctrl+5++ |
+
+The app lists all of its shortcuts under **Help > Keyboard Shortcuts**, or press ++ctrl+slash++ (++cmd+slash++ on a Mac).
 
 To see what changed between two versions of a sequence, [compare them](compare.md).
 

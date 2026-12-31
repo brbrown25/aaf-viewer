@@ -19,3 +19,5 @@
 .severity { -fx-padding: 1 6; -fx-background-radius: 3; -fx-font-size: 11px; -fx-text-fill: white; -fx-background-color: #4a5568; }
 .severity-problem { -fx-background-color: #b3261e; }
 .severity-warning { -fx-background-color: #8a4b08; }
+.heading { -fx-font-weight: bold; }
+.keys { -fx-padding: 1 6; -fx-background-radius: 3; -fx-background-color: derive(-fx-base, -8%); }

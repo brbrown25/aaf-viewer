@@ -21,7 +21,8 @@ final class SoundLayer {
 
   private final Runnable redraw;
   private final Player player;
-  private final Button play = Buttons.make("Play", "Play the selected clip", this::playOrStop);
+  private final Button play =
+      Buttons.make("Play", "Play or stop the selected clip (P)", this::playOrStop);
   private final ToggleButton shown = new ToggleButton("Waveforms");
   private final AnimationTimer timer;
   private Sounds sounds;

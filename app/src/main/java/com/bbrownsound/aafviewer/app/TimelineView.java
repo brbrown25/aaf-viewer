@@ -168,6 +168,9 @@ final class TimelineView extends BorderPane {
             foldTracks,
             new Separator(),
             levels);
+    // After a click the keys belong to the timeline again, so that Space opens a block and does
+    // not press the same button once more. Someone who moves here with the keyboard stays here.
+    bar.addEventFilter(MouseEvent.MOUSE_CLICKED, e -> canvas.requestFocus());
     if (sound != null) {
       bar.getItems().addAll(sound.waveformsButton(), new Separator(), sound.playButton());
     }
@@ -203,6 +206,13 @@ final class TimelineView extends BorderPane {
         });
     down.valueProperty().addListener((o, was, is) -> draw());
     return grid;
+  }
+
+  /** Plays the selected clip, or stops. Does nothing when it has no sound that can be played. */
+  void playOrStop() {
+    if (sound != null) {
+      sound.playOrStop();
+    }
   }
 
   /** Uses the sounds of a file, or stops and forgets all of them. */
@@ -782,11 +792,6 @@ final class TimelineView extends BorderPane {
       }
       case PLUS, EQUALS, ADD -> zoom(1.5);
       case MINUS, SUBTRACT -> zoom(1 / 1.5);
-      case P -> {
-        if (sound != null) {
-          sound.playOrStop();
-        }
-      }
       default -> {
         return;
       }

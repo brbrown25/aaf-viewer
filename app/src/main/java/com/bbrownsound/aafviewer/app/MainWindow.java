@@ -23,6 +23,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
@@ -36,12 +37,15 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.image.Image;
 import javafx.scene.input.DragEvent;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 
@@ -72,6 +76,8 @@ final class MainWindow {
   private final Tab classModelTab = new Tab("Class model", classModelView);
   private final Tab checkTab = new Tab("Check", checkView);
   private final TabPane tabs = new TabPane();
+  private final MenuBar bar = new MenuBar();
+  private Dialog<Void> shortcuts;
   private final StackPane center = new StackPane();
   private final SplitPane panes = new SplitPane();
   private final MenuItem close = item("Close File", "Shortcut+W", this::closeDocument);
@@ -128,6 +134,8 @@ final class MainWindow {
     shortcut(scene, "Shortcut+Subtract", () -> zoom(1 / 1.5));
     shortcut(scene, "Shortcut+Add", () -> zoom(1.5));
     shortcut(scene, "Shortcut+Shift+Equals", () -> zoom(1.5));
+    // Wherever the focus is, so that P also works after a click in a list.
+    scene.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
     applyColors(Platform.getPreferences().getColorScheme());
     Platform.getPreferences()
         .colorSchemeProperty()
@@ -182,8 +190,9 @@ final class MainWindow {
             "Help",
             null,
             item("Documentation", "F1", () -> services.showDocument(SITE)),
+            item("Keyboard Shortcuts", "Shortcut+Slash", this::shortcuts),
             item("About AAF Viewer", null, this::about));
-    MenuBar bar = new MenuBar(file, view, help);
+    bar.getMenus().setAll(file, view, help);
     bar.setUseSystemMenuBar(true);
     return bar;
   }
@@ -621,6 +630,34 @@ final class MainWindow {
         .filter(f -> f.getName().toLowerCase(Locale.ROOT).endsWith(".aaf"))
         .findFirst()
         .orElse(null);
+  }
+
+  private void keyPressed(KeyEvent event) {
+    boolean plain =
+        !event.isShortcutDown()
+            && !event.isControlDown()
+            && !event.isAltDown()
+            && !event.isMetaDown();
+    // The timeline has no text fields, so nobody can be typing a P there.
+    if (event.getCode() == KeyCode.P && plain && isShown(timelineTab)) {
+      timelineView.playOrStop();
+      event.consume();
+    }
+  }
+
+  /** Shows the shortcuts in a window that can stay open while someone tries them. */
+  private void shortcuts() {
+    if (shortcuts == null) {
+      shortcuts = new Dialog<>();
+      prepare(shortcuts, "Keyboard Shortcuts");
+      shortcuts.initModality(Modality.NONE);
+      shortcuts.getDialogPane().setContent(Shortcuts.list(bar));
+      shortcuts.getDialogPane().getButtonTypes().setAll(ButtonType.CLOSE);
+      shortcuts.setOnHidden(e -> shortcuts = null);
+      shortcuts.show();
+    } else {
+      shortcuts.getDialogPane().getScene().getWindow().requestFocus();
+    }
   }
 
   private void about() {

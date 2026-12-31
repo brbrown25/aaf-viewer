@@ -2,6 +2,7 @@ package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.core.AafFile;
 import com.bbrownsound.aafviewer.core.AafObject;
+import com.bbrownsound.aafviewer.core.audio.Sounds;
 import com.bbrownsound.aafviewer.core.check.Check;
 import com.bbrownsound.aafviewer.core.graph.Connections;
 import com.bbrownsound.aafviewer.core.timeline.MobIndex;
@@ -22,6 +23,7 @@ final class Document implements AutoCloseable {
   private final Optional<AafObject> main;
   private final Connections connections;
   private final Map<AafObject, Timeline> timelines = new HashMap<>();
+  private final Sounds sounds;
   private Check check;
 
   private Document(AafFile file, Path path, String title) {
@@ -31,6 +33,7 @@ final class Document implements AutoCloseable {
     mobs = new MobIndex(file);
     main = mobs.main();
     connections = new Connections(mobs);
+    sounds = new Sounds(file, mobs);
   }
 
   static Document open(Path path, String title) throws IOException {
@@ -79,6 +82,11 @@ final class Document implements AutoCloseable {
     return timelines.computeIfAbsent(mob, m -> Timeline.of(m, mobs));
   }
 
+  /** The sound of the clips. */
+  Sounds sounds() {
+    return sounds;
+  }
+
   /** What the checks found. They run the first time someone asks. */
   Check check() {
     if (check == null) {
@@ -89,6 +97,8 @@ final class Document implements AutoCloseable {
 
   @Override
   public void close() throws IOException {
+    // First, so that nothing is still reading when the file closes.
+    sounds.close();
     file.close();
   }
 }

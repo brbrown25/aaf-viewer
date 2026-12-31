@@ -59,14 +59,14 @@ final class MainWindow {
   private final BorderPane root = new BorderPane();
   private final Label problems = new Label();
   private final MobList mobList = new MobList(this::chooseMob);
-  private final TimelineView timelineView = new TimelineView(this::select);
+  private final TimelineView timelineView;
   private final ConnectionsView connectionsView = new ConnectionsView(this::select);
   private final MetadataView metadataView = new MetadataView(this::select);
   private final ClassModelView classModelView = new ClassModelView(this::select);
   private final CheckView checkView =
       new CheckView(this::select, this::showOnTimeline, this::showInMetadata, this::chooseReport);
   private final Inspector inspector = new Inspector(this::follow);
-  private final Tab timelineTab = new Tab("Timeline", timelineView);
+  private final Tab timelineTab = new Tab("Timeline");
   private final Tab connectionsTab = new Tab("Connections", connectionsView);
   private final Tab metadataTab = new Tab("Metadata", metadataView);
   private final Tab classModelTab = new Tab("Class model", classModelView);
@@ -89,8 +89,14 @@ final class MainWindow {
   private int loads;
 
   MainWindow(Stage stage, HostServices services) {
+    this(stage, services, new Speakers());
+  }
+
+  MainWindow(Stage stage, HostServices services, SoundOutput output) {
     this.stage = stage;
     this.services = services;
+    timelineView = new TimelineView(this::select, output);
+    timelineTab.setContent(timelineView);
 
     tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
     tabs.getTabs().addAll(timelineTab, connectionsTab, metadataTab, classModelTab, checkTab);
@@ -130,6 +136,7 @@ final class MainWindow {
     stage.setScene(scene);
     // The app ends with its last window, so this one must not leave the other open.
     stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, e -> closeComparison());
+    stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, e -> timelineView.useSounds(null));
     stage.setTitle("AAF Viewer");
     stage
         .getIcons()
@@ -535,6 +542,7 @@ final class MainWindow {
     shown = mob;
     export.setDisable(false);
     selected = null;
+    timelineView.useSounds(document.sounds());
     timelineView.show(document.timeline(mob));
     mobList.reveal(mob);
   }

@@ -24,6 +24,9 @@ public final class Samples {
   /** A sequence with many effects between its clips, exported from Media Composer. */
   public static final Path TRANSITIONS = ROOT.resolve("opentimelineio/transitions.aaf");
 
+  /** Included sound without a header of its own. */
+  public static final Path PCM = ROOT.resolve("aaf-sdk/original/ExportPCM_NoCodecDef.aaf");
+
   private Samples() {}
 
   /** Every sample that should open without a problem. */

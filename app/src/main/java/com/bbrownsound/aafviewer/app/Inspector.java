@@ -2,6 +2,7 @@ package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.core.AafObject;
 import com.bbrownsound.aafviewer.core.AafProperty;
+import com.bbrownsound.aafviewer.core.audio.ClipSound;
 import com.bbrownsound.aafviewer.core.timeline.MobInfo;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -19,6 +20,7 @@ final class Inspector extends VBox {
   private final Label title = new Label();
   private final Label type = new Label();
   private final Label explanation = new Label();
+  private final Label sound = new Label();
   private final Button open = new Button();
   private final TableView<AafProperty> properties = new TableView<>();
   private AafObject target;
@@ -37,6 +39,10 @@ final class Inspector extends VBox {
     title.setWrapText(true);
     explanation.setWrapText(true);
     explanation.setMinHeight(USE_PREF_SIZE);
+    sound.setId("inspector-sound");
+    sound.setWrapText(true);
+    sound.setMinHeight(USE_PREF_SIZE);
+    sound.managedProperty().bind(sound.visibleProperty());
     open.setId("inspector-open");
     type.setId("inspector-type");
     open.setOnAction(e -> openMob.accept(target));
@@ -46,7 +52,7 @@ final class Inspector extends VBox {
     properties.getColumns().add(column("Property", 130, AafProperty::name));
     properties.getColumns().add(column("Value", 190, Inspector::value));
     VBox.setVgrow(properties, Priority.ALWAYS);
-    getChildren().addAll(title, type, explanation, open, properties);
+    getChildren().addAll(title, type, explanation, sound, open, properties);
     show(null, null, null);
   }
 
@@ -72,6 +78,9 @@ final class Inspector extends VBox {
    */
   void show(AafObject object, Document document, AafObject shown) {
     target = null;
+    sound.setText(
+        object == null ? "" : document.sounds().of(object).map(ClipSound::describe).orElse(""));
+    sound.setVisible(!sound.getText().isEmpty());
     if (object == null) {
       title.setText("Nothing selected");
       type.setText("");

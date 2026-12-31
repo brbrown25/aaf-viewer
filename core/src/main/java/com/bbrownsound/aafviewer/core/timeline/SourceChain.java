@@ -19,8 +19,9 @@ public final class SourceChain {
    *
    * @param slot the track the clip uses, or null when the mob does not have it
    * @param position where in that track the clip starts, in the track's edit units
+   * @param seconds the same without rounding to a whole edit unit, which matters for sound
    */
-  public record Step(AafObject mob, AafObject slot, long position) {
+  public record Step(AafObject mob, AafObject slot, long position, double seconds) {
 
     String name() {
       return MobInfo.name(mob);
@@ -47,6 +48,7 @@ public final class SourceChain {
     AafObject clip = sourceClip;
     EditRate clipRate = rate;
     long offset = 0;
+    double exactOffset = 0;
     while (clip != null) {
       Optional<MobId> id = Values.mobId(clip, "SourceID");
       AafObject mob = id.flatMap(mobs::find).orElse(null);
@@ -59,10 +61,12 @@ public final class SourceChain {
       EditRate slotRate = slot == null ? clipRate : EditRate.of(slot);
       long origin = slot == null ? 0 : Values.integer(slot, "Origin").orElse(0);
       long position = clipRate.convert(start, slotRate) + origin;
-      steps.add(new Step(mob, slot, position));
+      double seconds = clipRate.seconds(start - offset) + exactOffset + slotRate.seconds(origin);
+      steps.add(new Step(mob, slot, position, seconds));
       Found found = slot == null ? null : find(Values.firstChild(slot, "Segment"), position);
       clip = found == null ? null : found.component();
       offset = found == null ? 0 : found.offset();
+      exactOffset = seconds - slotRate.seconds(position - offset);
       clipRate = slotRate;
     }
     return steps;

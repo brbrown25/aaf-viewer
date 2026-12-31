@@ -81,6 +81,11 @@ record Palette(
     return kind == Curve.Kind.PAN ? selection.interpolate(blockText, 0.45) : blockText;
   }
 
+  /** The colour of a waveform. It is faint, so that names and levels stay readable over it. */
+  Color waveform() {
+    return blockText.deriveColor(0, 1, 1, 0.35);
+  }
+
   /** The colour of a box in a diagram. */
   Color fill(Graph.Kind kind) {
     return switch (kind) {

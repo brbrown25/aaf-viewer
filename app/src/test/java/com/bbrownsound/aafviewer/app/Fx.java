@@ -63,6 +63,18 @@ final class Fx {
     }
   }
 
+  /**
+   * Finds something in a window. A test must not look by itself, because the window may be changing
+   * at that moment.
+   */
+  static Node lookup(Stage stage, String selector) {
+    try {
+      return get(() -> stage.getScene().lookup(selector));
+    } catch (Exception e) {
+      throw new AssertionError("Could not look for " + selector, e);
+    }
+  }
+
   static void waitFor(Callable<Boolean> condition) throws Exception {
     waitForValue(() -> condition.call() ? true : null);
   }

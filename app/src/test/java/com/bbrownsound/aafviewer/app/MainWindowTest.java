@@ -690,7 +690,7 @@ class MainWindowTest {
   }
 
   private TabPane tabs() {
-    return (TabPane) stage.getScene().lookup(".tab-pane");
+    return (TabPane) Fx.lookup(stage, ".tab-pane");
   }
 
   private TimelineView view() {

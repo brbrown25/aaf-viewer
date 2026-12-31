@@ -233,6 +233,12 @@ final class TimelineView extends BorderPane {
     }
   }
 
+  /** Whether the timeline shows an object as a block or a track, even when its track is folded. */
+  boolean hasBlock(AafObject object) {
+    return timeline != null
+        && timeline.tracks().stream().anyMatch(t -> t.slot() == object || holds(t.lane(), object));
+  }
+
   /** Whether a lane shows an object, also inside blocks that are expanded. */
   private boolean holds(Lane lane, AafObject object) {
     return lane.blocks().stream()

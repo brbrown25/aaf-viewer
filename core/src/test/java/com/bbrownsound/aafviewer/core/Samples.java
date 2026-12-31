@@ -45,7 +45,7 @@ public final class Samples {
     return sample;
   }
 
-  static Path generated(String name) {
+  public static Path generated(String name) {
     return ROOT.resolve("aaf-sdk/generated/" + name + ".aaf");
   }
 

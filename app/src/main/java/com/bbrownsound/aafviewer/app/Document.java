@@ -2,6 +2,7 @@ package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.core.AafFile;
 import com.bbrownsound.aafviewer.core.AafObject;
+import com.bbrownsound.aafviewer.core.check.Check;
 import com.bbrownsound.aafviewer.core.graph.Connections;
 import com.bbrownsound.aafviewer.core.timeline.MobIndex;
 import com.bbrownsound.aafviewer.core.timeline.Timeline;
@@ -21,6 +22,7 @@ final class Document implements AutoCloseable {
   private final Optional<AafObject> main;
   private final Connections connections;
   private final Map<AafObject, Timeline> timelines = new HashMap<>();
+  private Check check;
 
   private Document(AafFile file, Path path, String title) {
     this.file = file;
@@ -75,6 +77,14 @@ final class Document implements AutoCloseable {
   /** The timeline of a mob. It is made once, so that its blocks stay the same objects. */
   Timeline timeline(AafObject mob) {
     return timelines.computeIfAbsent(mob, m -> Timeline.of(m, mobs));
+  }
+
+  /** What the checks found. They run the first time someone asks. */
+  Check check() {
+    if (check == null) {
+      check = Check.of(file, mobs);
+    }
+    return check;
   }
 
   @Override

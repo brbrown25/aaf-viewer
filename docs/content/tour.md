@@ -50,7 +50,7 @@ An **effect** opens into the pieces it works on. A **stack of layers** opens int
 | Open or close a block | Arrow or double-click | ++enter++ |
 | Fold or open a track | Arrow next to its name | ++shift+left++ and ++shift+right++ |
 | Move between tracks | Click the name | ++shift+up++ and ++shift+down++ |
-| Switch views | Tabs | ++ctrl+1++ to ++ctrl+4++ |
+| Switch views | Tabs | ++ctrl+1++ to ++ctrl+5++ |
 
 To see what changed between two versions of a sequence, [compare them](compare.md).
 
@@ -84,3 +84,7 @@ Double-click a class to see only what it is linked to. This is `MobSlot`, the cl
 ![MobSlot and the classes around it](images/classes-around.png)
 
 In a list of properties, `[0..1]` marks one that can be left out. The list at the top also offers every class that the file describes, including those it has no objects of. Those are grey.
+
+## The check
+
+The **Check** tab looks for mistakes in the file, and for things that often go wrong when it is handed over. [Check a file before handing it over](check.md) explains every check.

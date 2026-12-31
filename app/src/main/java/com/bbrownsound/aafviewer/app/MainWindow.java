@@ -1,12 +1,15 @@
 package com.bbrownsound.aafviewer.app;
 
 import com.bbrownsound.aafviewer.core.AafObject;
+import com.bbrownsound.aafviewer.core.check.CheckReport;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -60,11 +63,14 @@ final class MainWindow {
   private final ConnectionsView connectionsView = new ConnectionsView(this::select);
   private final MetadataView metadataView = new MetadataView(this::select);
   private final ClassModelView classModelView = new ClassModelView(this::select);
+  private final CheckView checkView =
+      new CheckView(this::select, this::showOnTimeline, this::showInMetadata, this::chooseReport);
   private final Inspector inspector = new Inspector(this::follow);
   private final Tab timelineTab = new Tab("Timeline", timelineView);
   private final Tab connectionsTab = new Tab("Connections", connectionsView);
   private final Tab metadataTab = new Tab("Metadata", metadataView);
   private final Tab classModelTab = new Tab("Class model", classModelView);
+  private final Tab checkTab = new Tab("Check", checkView);
   private final TabPane tabs = new TabPane();
   private final StackPane center = new StackPane();
   private final SplitPane panes = new SplitPane();
@@ -76,6 +82,7 @@ final class MainWindow {
 
   private final MenuItem compare = item("Compare With…", null, this::chooseOther);
   private ComparisonWindow comparison;
+  private final MenuItem report = item("Export Check Report…", null, this::chooseReport);
   private Document document;
   private AafObject selected;
   private AafObject shown;
@@ -86,7 +93,7 @@ final class MainWindow {
     this.services = services;
 
     tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-    tabs.getTabs().addAll(timelineTab, connectionsTab, metadataTab, classModelTab);
+    tabs.getTabs().addAll(timelineTab, connectionsTab, metadataTab, classModelTab, checkTab);
     tabs.getSelectionModel().selectedItemProperty().addListener((o, was, is) -> tabShown());
 
     panes.getItems().addAll(mobList, tabs, inspector);
@@ -137,6 +144,7 @@ final class MainWindow {
     close.setDisable(true);
     export.setDisable(true);
     compare.setDisable(true);
+    report.disableProperty().bind(close.disableProperty());
     Menu file =
         new Menu(
             "File",
@@ -146,6 +154,7 @@ final class MainWindow {
             compare,
             new SeparatorMenuItem(),
             export,
+            report,
             close,
             item("Quit", "Shortcut+Q", Platform::exit));
     Menu view =
@@ -156,6 +165,7 @@ final class MainWindow {
             item("Connections", "Shortcut+2", () -> showTab(connectionsTab)),
             item("Metadata", "Shortcut+3", () -> showTab(metadataTab)),
             item("Class Model", "Shortcut+4", () -> showTab(classModelTab)),
+            item("Check", "Shortcut+5", () -> showTab(checkTab)),
             new SeparatorMenuItem(),
             item("Zoom In", "Shortcut+Equals", () -> zoom(1.5)),
             item("Zoom Out", "Shortcut+Minus", () -> zoom(1 / 1.5)),
@@ -429,6 +439,7 @@ final class MainWindow {
     connectionsView.show(null, null);
     metadataView.show(null);
     classModelView.show(null);
+    checkView.show(null);
     inspector.show(null, null, null);
     mobList.setRoot(null);
     problems.setVisible(false);
@@ -469,6 +480,8 @@ final class MainWindow {
     } else if (document != null && isShown(classModelTab)) {
       classModelView.refreshIfStale();
       classModelView.highlight(selected);
+    } else if (document != null && isShown(checkTab)) {
+      checkView.show(document.check());
     }
   }
 
@@ -536,6 +549,45 @@ final class MainWindow {
     connectionsView.highlight(object);
     classModelView.highlight(object);
     metadataView.reveal(object);
+  }
+
+  /** Goes to an object on the timeline of its mob, or to the nearest block that holds it. */
+  private void showOnTimeline(AafObject object) {
+    AafObject mob = CheckView.mobOf(object);
+    openMob(mob);
+    AafObject nearest = object;
+    while (nearest != mob && !timelineView.hasBlock(nearest)) {
+      nearest = nearest.parent();
+    }
+    select(nearest);
+  }
+
+  private void showInMetadata(AafObject object) {
+    select(object);
+    showTab(metadataTab);
+  }
+
+  // The report of the check
+
+  private void chooseReport() {
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle("Export the report");
+    chooser.setInitialFileName(document.title().replaceAll("(?i)\\.aaf$", "") + " check.html");
+    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Web page", "*.html"));
+    File file = chooser.showSaveDialog(stage);
+    if (file != null) {
+      exportReport(file.toPath());
+    }
+  }
+
+  void exportReport(Path path) {
+    String page =
+        CheckReport.html(document.check(), document.file(), document.title(), LocalDate.now());
+    try {
+      ListExport.save(page.getBytes(StandardCharsets.UTF_8), path, document);
+    } catch (IOException e) {
+      fail("Could not save the report", e);
+    }
   }
 
   // Drag and drop

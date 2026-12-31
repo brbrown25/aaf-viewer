@@ -14,7 +14,8 @@ public record EditRate(int numerator, int denominator) {
   /** One unit a second, for tracks that do not say. */
   static final EditRate ONE = new EditRate(1, 1);
 
-  static EditRate of(AafObject slot) {
+  /** The edit rate of a track, or one unit a second when it does not say. */
+  public static EditRate of(AafObject slot) {
     return slot.value("EditRate").orElse(null) instanceof AafValue.RationalValue r
             && r.numerator() > 0
             && r.denominator() > 0

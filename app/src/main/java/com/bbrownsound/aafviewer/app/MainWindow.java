@@ -40,6 +40,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 /** The window: a list of mobs, the timeline and metadata views, and the inspector. */
 final class MainWindow {
@@ -73,6 +74,8 @@ final class MainWindow {
   /** The preferences outlive the window, so they get only a weak hold on this. */
   private final ChangeListener<ColorScheme> colorListener = (o, was, is) -> applyColors(is);
 
+  private final MenuItem compare = item("Compare With…", null, this::chooseOther);
+  private ComparisonWindow comparison;
   private Document document;
   private AafObject selected;
   private AafObject shown;
@@ -118,6 +121,8 @@ final class MainWindow {
         .addListener(new WeakChangeListener<>(colorListener));
 
     stage.setScene(scene);
+    // The app ends with its last window, so this one must not leave the other open.
+    stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, e -> closeComparison());
     stage.setTitle("AAF Viewer");
     stage
         .getIcons()
@@ -131,12 +136,14 @@ final class MainWindow {
   private MenuBar menuBar() {
     close.setDisable(true);
     export.setDisable(true);
+    compare.setDisable(true);
     Menu file =
         new Menu(
             "File",
             null,
             item("Open…", "Shortcut+O", this::chooseFile),
             item("Open Sample Project", null, this::openSample),
+            compare,
             new SeparatorMenuItem(),
             export,
             close,
@@ -206,22 +213,81 @@ final class MainWindow {
     timelineView.setPalette(palette);
     connectionsView.graph().setPalette(palette);
     classModelView.graph().setPalette(palette);
+    if (comparison != null) {
+      comparison.applyColors(dark, palette);
+    }
   }
 
   // Opening files
 
   private void chooseFile() {
+    File file = askForFile("Open an AAF file");
+    if (file != null) {
+      open(file.toPath());
+    }
+  }
+
+  private void chooseOther() {
+    File file = askForFile("Compare with another AAF file");
+    if (file != null) {
+      compareWith(file.toPath());
+    }
+  }
+
+  private File askForFile(String title) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Open an AAF file");
+    chooser.setTitle(title);
     chooser
         .getExtensionFilters()
         .addAll(
             new FileChooser.ExtensionFilter("AAF files", "*.aaf", "*.AAF"),
             new FileChooser.ExtensionFilter("All files", "*.*"));
-    File file = chooser.showOpenDialog(stage);
-    if (file != null) {
-      open(file.toPath());
+    return chooser.showOpenDialog(stage);
+  }
+
+  /** Opens another version next to the open file, in a window of its own. */
+  void compareWith(Path path) {
+    Document open = document;
+    String title = String.valueOf(path.getFileName());
+    Task<Document> task =
+        new Task<>() {
+          @Override
+          protected Document call() throws IOException {
+            return Document.open(path, title);
+          }
+        };
+    task.setOnSucceeded(e -> {
+      Document other = task.getValue();
+      AafObject mob = shown;
+      if (open != document || mob == null || other.main().isEmpty()) {
+        closeQuietly(other);
+        if (open == document) {
+          fail(
+              "Could not compare with " + title,
+              new IOException("There is no sequence to compare."));
+        }
+        return;
+      }
+      closeComparison();
+      // Anything but a sequence in the list, such as a clip, would be an odd thing to start with.
+      AafObject start = mob.isA("CompositionMob") ? mob : open.main().orElse(mob);
+      comparison = new ComparisonWindow(open, start, other, STYLES);
+      applyColors(root.getStyleClass().contains(DARK) ? ColorScheme.DARK : ColorScheme.LIGHT);
+      comparison.show();
+    });
+    task.setOnFailed(e -> fail("Could not open " + title, task.getException()));
+    Thread.ofVirtual().name("open-other-file").start(task);
+  }
+
+  private void closeComparison() {
+    if (comparison != null) {
+      comparison.close();
+      comparison = null;
     }
+  }
+
+  ComparisonWindow comparison() {
+    return comparison;
   }
 
   void open(Path path) {
@@ -329,6 +395,7 @@ final class MainWindow {
     document = opened;
     stage.setTitle(opened.title() + " – AAF Viewer");
     close.setDisable(false);
+    compare.setDisable(false);
     showProblems(opened.file().problems());
     center.getChildren().setAll(panes);
     mobList.show(opened.mobs().mobs());
@@ -367,6 +434,8 @@ final class MainWindow {
     problems.setVisible(false);
     close.setDisable(true);
     export.setDisable(true);
+    compare.setDisable(true);
+    closeComparison();
     if (document != null) {
       closeQuietly(document);
       document = null;

@@ -10,6 +10,7 @@
 .inspector { -fx-padding: 12; -fx-spacing: 8; }
 .inspector .title { -fx-font-size: 16px; -fx-font-weight: bold; }
 .faint { -fx-opacity: 0.75; }
+.version { -fx-padding: 6 10; -fx-alignment: center-left; }
 .status { -fx-padding: 6 10; }
 .problems { -fx-padding: 8 12; -fx-background-color: #8a4b08; -fx-text-fill: white; }
 .welcome { -fx-padding: 40; }

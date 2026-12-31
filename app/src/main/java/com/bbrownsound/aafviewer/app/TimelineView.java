@@ -35,6 +35,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
+import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
@@ -87,6 +88,15 @@ final class TimelineView extends BorderPane {
   private double scale = 1;
   private boolean fitted = true;
 
+  /** Another timeline that scrolls and zooms along with this one, or null. */
+  private TimelineView linked;
+
+  /** How many seconds later a moment is here than on the linked timeline. */
+  private double ahead;
+
+  private boolean following;
+  private Map<Block, Mark> marks = Map.of();
+
   TimelineView(Consumer<AafObject> onSelect) {
     this.onSelect = onSelect;
     getStyleClass().add("timeline");
@@ -137,7 +147,12 @@ final class TimelineView extends BorderPane {
     canvas.heightProperty().bind(viewport.heightProperty());
     viewport.widthProperty().addListener((o, was, is) -> resized());
     viewport.heightProperty().addListener((o, was, is) -> resized());
-    across.valueProperty().addListener((o, was, is) -> draw());
+    across
+        .valueProperty()
+        .addListener((o, was, is) -> {
+          draw();
+          lead();
+        });
     down.valueProperty().addListener((o, was, is) -> draw());
     return grid;
   }
@@ -153,7 +168,11 @@ final class TimelineView extends BorderPane {
     currentRow = null;
     status.setText("");
     if (timeline == null) {
+      // These would keep the whole file in memory after it is closed.
       foldsByTimeline.clear();
+      expanded.clear();
+      highlighted = null;
+      marks = Map.of();
       draw();
       return;
     }
@@ -248,6 +267,12 @@ final class TimelineView extends BorderPane {
   }
 
   private double fitScale() {
+    return linked == null || linked.timeline == null
+        ? ownFitScale()
+        : Math.min(ownFitScale(), linked.ownFitScale());
+  }
+
+  private double ownFitScale() {
     double seconds = timeline.endSeconds() - timeline.startSeconds();
     return seconds <= 0 ? 1 : Math.min(MAX_SCALE, (viewWidth() - 16) / seconds);
   }
@@ -264,6 +289,7 @@ final class TimelineView extends BorderPane {
 
   void fit() {
     if (timeline != null) {
+      align(0);
       scale = Math.max(1e-6, fitScale());
       fitted = true;
       relayout();
@@ -277,19 +303,100 @@ final class TimelineView extends BorderPane {
     boolean allFolded = folds.allListedFolded();
     foldTracks.setDisable(folds.listed().isEmpty());
     foldTracks.setText(allFolded && !foldTracks.isDisabled() ? "Expand tracks" : "Collapse tracks");
-    adjust(across, layout.width() + 16, viewWidth());
-    adjust(down, layout.height(), viewHeight());
+    double from = 0;
+    double to = layout.width();
+    if (linked != null && linked.timeline != null) {
+      // Leaves room to stay next to the other one where this one has nothing.
+      from = Math.min(from, layout.x(linked.timeline.startSeconds() + ahead));
+      to = Math.max(to, layout.x(linked.timeline.endSeconds() + ahead));
+    }
+    adjust(across, from, to + 16, viewWidth());
+    adjust(down, 0, layout.height(), viewHeight());
+    draw();
+    lead();
+  }
+
+  // Comparing with another timeline
+
+  /** Something to show on a block: a colour, and a sign for those who cannot tell colours apart. */
+  record Mark(Color color, String sign) {}
+
+  /** Marks blocks, until the next call. */
+  void mark(Map<Block, Mark> newMarks) {
+    marks = newMarks;
     draw();
   }
 
-  private static void adjust(ScrollBar bar, double content, double view) {
-    double max = Math.max(0, content - view);
+  /** Makes two timelines scroll and zoom together. */
+  static void link(TimelineView one, TimelineView other) {
+    one.linked = other;
+    other.linked = one;
+  }
+
+  /** Lines the two up again, so that a moment here is above another moment there. */
+  void align(double secondsAhead) {
+    ahead = secondsAhead;
+    if (linked != null) {
+      linked.ahead = -secondsAhead;
+    }
+  }
+
+  private void lead() {
+    if (linked != null && !following && layout != null && linked.layout != null) {
+      linked.follow(scale, layout.seconds(across.getValue()) - ahead, fitted);
+    }
+  }
+
+  private void follow(double newScale, double left, boolean nowFitted) {
+    following = true;
+    fitted = nowFitted;
+    if (scale != newScale) {
+      scale = newScale;
+      relayout();
+    }
+    scrollTo(across, layout.x(left));
+    following = false;
+  }
+
+  /** Goes to a block that may be inside others, and selects it. */
+  void goTo(Block block, List<Block> parents) {
+    expanded.addAll(parents);
+    for (Track track : timeline.tracks()) {
+      if (track.lane().blocks().contains(parents.isEmpty() ? block : parents.getFirst())) {
+        folds.fold(track.kind(), false);
+        folds.fold(track, false);
+      }
+    }
+    relayout();
+    Placed placed = layout.find(block);
+    if (placed != null) {
+      selectAndReveal(placed);
+    }
+  }
+
+  private void drawMark(GraphicsContext g, Mark mark, double from, double y, double width) {
+    g.setStroke(mark.color());
+    g.setLineWidth(3);
+    g.strokeRect(from + 1.5, y + 1.5, Math.max(1, width - 3), TimelineLayout.BAR - 3);
+    if (width > 40) {
+      g.setFill(mark.color());
+      g.fillRect(from + width - 18, y, 18, TimelineLayout.BAR);
+      g.setFill(Color.WHITE);
+      g.setFont(LABEL);
+      g.fillText(mark.sign(), from + width - 13, y + 18);
+    }
+  }
+
+  private static void adjust(ScrollBar bar, double from, double to, double view) {
+    double room = to - from;
+    double max = Math.max(from, to - view);
+    bar.setMin(from);
     bar.setMax(max);
-    bar.setVisibleAmount(content <= 0 ? 0 : max * Math.min(1, view / content));
+    bar.setVisibleAmount(room <= 0 ? 0 : (max - from) * Math.min(1, view / room));
     bar.setUnitIncrement(30);
     bar.setBlockIncrement(view * 0.8);
-    bar.setValue(Math.clamp(bar.getValue(), 0, max));
-    bar.setDisable(max == 0);
+    bar.setValue(Math.clamp(bar.getValue(), from, max));
+    bar.setDisable(max == from);
   }
 
   void zoom(double factor) {
@@ -310,7 +417,7 @@ final class TimelineView extends BorderPane {
   }
 
   private static void scrollTo(ScrollBar bar, double value) {
-    bar.setValue(Math.clamp(value, 0, bar.getMax()));
+    bar.setValue(Math.clamp(value, bar.getMin(), bar.getMax()));
   }
 
   private void zoomToSelected() {
@@ -726,7 +833,9 @@ final class TimelineView extends BorderPane {
         // The free pixel at the end shows the cut, also where a strip covers another one.
         g.setFill(palette.background());
         g.fillRect(from, s.y(), to - from, TimelineLayout.STRIP);
-        g.setFill(marked ? palette.selection() : palette.fill(s.block(), s.track()));
+        Mark mark = marks.get(s.block());
+        Color color = mark == null ? palette.fill(s.block(), s.track()) : mark.color();
+        g.setFill(marked ? palette.selection() : color);
         g.fillRect(from, s.y(), Math.max(1, to - from - 1), TimelineLayout.STRIP);
       }
     }
@@ -773,6 +882,10 @@ final class TimelineView extends BorderPane {
         g.setFill(palette.fill(block, p.track()));
         g.fillRect(from, p.y(), Math.max(1, width - 1), TimelineLayout.BAR);
       }
+    }
+    Mark mark = marks.get(block);
+    if (mark != null) {
+      drawMark(g, mark, from, p.y(), Math.max(3, width - 1));
     }
     if (marked) {
       outline(g, from, p.y(), Math.max(3, width - 1));

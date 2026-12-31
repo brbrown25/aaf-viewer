@@ -40,12 +40,19 @@ enum ListExport {
   }
 
   void write(Document document, AafObject mob, Path target) throws IOException {
-    String name = target.toString().toLowerCase(Locale.ROOT);
-    if (name.endsWith(".aaf")
-        || Files.exists(target) && Files.isSameFile(target, document.path())) {
+    save(content(document, mob), target, document);
+  }
+
+  /** Writes a file, but never over an AAF or over one of the open files. */
+  static void save(byte[] content, Path target, Document... open) throws IOException {
+    boolean isAaf = target.toString().toLowerCase(Locale.ROOT).endsWith(".aaf");
+    for (Document document : open) {
+      isAaf |= Files.exists(target) && Files.isSameFile(target, document.path());
+    }
+    if (isAaf) {
       throw new IOException("Choose another name. This app does not write over AAF files.");
     }
-    Files.write(target, content(document, mob));
+    Files.write(target, content);
   }
 
   private byte[] content(Document document, AafObject mob) {
